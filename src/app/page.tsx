@@ -129,14 +129,20 @@ export default function AdminPage() {
     );
   }, [activeTab]);
 
+  useEffect(() => {
+    if (authenticated) {
+      loadAll();
+    }
+  }, [authenticated, loadAll]);
+
+  useEffect(() => {
+    getStatistics(data).then(setStats);
+  }, [data]);
+
   const refreshSingleRow = useCallback(async (id: string) => {
     const updated = await getDetailData(id);
     if (!updated) return;
-    setData((prev) => {
-      const next = prev.map((r) => (r.id === id ? updated : r));
-      getStatistics(next).then(setStats);
-      return next;
-    });
+    setData((prev) => prev.map((r) => (r.id === id ? updated : r)));
   }, []);
 
   async function handleLogout() {
@@ -144,6 +150,8 @@ export default function AdminPage() {
     setAuthenticated(false);
     setData([]);
     setStats(EMPTY_STATS);
+    setActiveTab("dashboard");
+    setVisitedTabs({ dashboard: true });
   }
 
   if (!authChecked) {
@@ -168,22 +176,12 @@ export default function AdminPage() {
     );
   }
 
-  useEffect(() => {
-    if (authenticated) {
-      loadAll();
-    }
-  }, [authenticated, loadAll]);
-
   async function handleDelete(id: string) {
     if (!confirm(`Yakin ingin menghapus data ${id}?`)) return;
     try {
       await deleteData(id);
       showToast(`Data ${id} berhasil dihapus`);
-      setData((prev) => {
-        const next = prev.filter((r) => r.id !== id);
-        getStatistics(next).then(setStats);
-        return next;
-      });
+      setData((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Gagal menghapus data",

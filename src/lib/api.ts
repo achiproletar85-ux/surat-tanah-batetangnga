@@ -49,6 +49,7 @@ export async function fetchAdminData(filters: FetchFilter = {}): Promise<Pendaft
       .from("pendaftaran")
       .select("*")
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(from, from + pageSize - 1);
 
     if (filters.type && filters.type !== "all") {
@@ -62,9 +63,9 @@ export async function fetchAdminData(filters: FetchFilter = {}): Promise<Pendaft
     if (error) throw new Error(error.message);
 
     const batch = (data || []) as PendaftaranRow[];
+    if (batch.length === 0) break;
     allRows = allRows.concat(batch);
-    if (batch.length < pageSize) break;
-    from += pageSize;
+    from += batch.length;
   }
 
   let rows = allRows;
@@ -445,6 +446,7 @@ export async function fetchKeuanganPtsl(): Promise<{
       .from("keuangan_ptsl")
       .select("*")
       .order("tanggal", { ascending: false })
+      .order("id_transaksi", { ascending: false })
       .range(from, from + pageSize - 1);
 
     if (error) {
@@ -458,9 +460,9 @@ export async function fetchKeuanganPtsl(): Promise<{
     }
 
     const batch = (data || []) as KeuanganPtslRow[];
+    if (batch.length === 0) break;
     allRows = allRows.concat(batch);
-    if (batch.length < pageSize) break;
-    from += pageSize;
+    from += batch.length;
   }
 
   return { rows: allRows, tableMissing: false };
