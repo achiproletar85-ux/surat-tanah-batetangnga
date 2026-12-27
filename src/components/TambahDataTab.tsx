@@ -11,6 +11,7 @@ import {
 import {
   cariPemohonByNama,
   saveDataToServer,
+  updateAllData,
   uploadMultipleFiles,
 } from "@/lib/api";
 import { formatRupiahInput, terbilang } from "@/lib/utils";
@@ -27,6 +28,7 @@ export default function TambahDataTab({
   onSaved,
 }: TambahDataTabProps) {
   const [layanan, setLayanan] = useState<LayananType | "">("");
+  const [targetRecord, setTargetRecord] = useState<PendaftaranRow | null>(null);
   const [formData, setFormData] = useState<DataRaw>({
     status_bayar: "LUNAS",
     jumlah_anak: "0",
@@ -42,11 +44,88 @@ export default function TambahDataTab({
     setFormData((prev) => ({ ...prev, [key]: val }));
   }
 
+  function mapPartyFieldsForService(
+    src: DataRaw,
+    targetService: LayananType,
+    fallbackName: string
+  ): DataRaw {
+    const namaPemohon = src.nama_lengkap || fallbackName || "";
+    const alamatPemohon = src.alamat || "";
+
+    // Ambil nama & alamat pihak pertama dari layanan mana pun sebelumnya
+    const existingPihak1Nama =
+      src.pemberi_nama || src.penjual_nama || src.almarhum_nama || "";
+    const existingPihak1Tempat =
+      src.pemberi_tempat_lahir || src.penjual_tempat_lahir || "";
+    const existingPihak1Tgl =
+      src.pemberi_tanggal_lahir || src.penjual_tanggal_lahir || "";
+    const existingPihak1Pekerjaan =
+      src.pemberi_pekerjaan || src.penjual_pekerjaan || "";
+    const existingPihak1Alamat =
+      src.pemberi_alamat || src.penjual_alamat || "";
+
+    // Ambil nama & alamat pihak kedua dari layanan mana pun sebelumnya
+    const existingPihak2Nama =
+      src.penerima_nama || src.pembeli_nama || namaPemohon;
+    const existingPihak2Tempat =
+      src.penerima_tempat_lahir || src.pembeli_tempat_lahir || "";
+    const existingPihak2Tgl =
+      src.penerima_tanggal_lahir || src.pembeli_tanggal_lahir || "";
+    const existingPihak2Pekerjaan =
+      src.penerima_pekerjaan || src.pembeli_pekerjaan || "";
+    const existingPihak2Alamat =
+      src.penerima_alamat || src.pembeli_alamat || alamatPemohon;
+
+    if (targetService === "HIBAH") {
+      return {
+        ...src,
+        pemberi_nama: src.pemberi_nama || existingPihak1Nama,
+        pemberi_tempat_lahir: src.pemberi_tempat_lahir || existingPihak1Tempat,
+        pemberi_tanggal_lahir: src.pemberi_tanggal_lahir || existingPihak1Tgl,
+        pemberi_pekerjaan: src.pemberi_pekerjaan || existingPihak1Pekerjaan,
+        pemberi_alamat: src.pemberi_alamat || existingPihak1Alamat,
+        penerima_nama: src.penerima_nama || existingPihak2Nama,
+        penerima_tempat_lahir: src.penerima_tempat_lahir || existingPihak2Tempat,
+        penerima_tanggal_lahir: src.penerima_tanggal_lahir || existingPihak2Tgl,
+        penerima_pekerjaan: src.penerima_pekerjaan || existingPihak2Pekerjaan,
+        penerima_alamat: src.penerima_alamat || existingPihak2Alamat,
+      };
+    }
+
+    if (targetService === "JUALBELI") {
+      return {
+        ...src,
+        status_bayar: src.status_bayar || "LUNAS",
+        penjual_nama: src.penjual_nama || existingPihak1Nama,
+        penjual_tempat_lahir: src.penjual_tempat_lahir || existingPihak1Tempat,
+        penjual_tanggal_lahir: src.penjual_tanggal_lahir || existingPihak1Tgl,
+        penjual_pekerjaan: src.penjual_pekerjaan || existingPihak1Pekerjaan,
+        penjual_alamat: src.penjual_alamat || existingPihak1Alamat,
+        pembeli_nama: src.pembeli_nama || existingPihak2Nama,
+        pembeli_tempat_lahir: src.pembeli_tempat_lahir || existingPihak2Tempat,
+        pembeli_tanggal_lahir: src.pembeli_tanggal_lahir || existingPihak2Tgl,
+        pembeli_pekerjaan: src.pembeli_pekerjaan || existingPihak2Pekerjaan,
+        pembeli_alamat: src.pembeli_alamat || existingPihak2Alamat,
+      };
+    }
+
+    return {
+      ...src,
+      almarhum_nama: src.almarhum_nama || existingPihak1Nama,
+      jumlah_anak: src.jumlah_anak || "0",
+    };
+  }
+
   function handleSelectLayanan(l: LayananType) {
     setLayanan(l);
-    setFormData({ status_bayar: "LUNAS", jumlah_anak: "0" });
-    setAutoFill(false);
-    setFilesMap({});
+    if (targetRecord) {
+      // Sedang dalam mode ubah layanan: pertahankan data yang sudah ditarik & petakan ke layanan baru
+      setFormData((prev) => mapPartyFieldsForService(prev, l, targetRecord.nama));
+    } else if (!layanan) {
+      setFormData({ status_bayar: "LUNAS", jumlah_anak: "0" });
+      setAutoFill(false);
+      setFilesMap({});
+    }
   }
 
   function handleAutoFillToggle(checked: boolean) {
@@ -87,6 +166,7 @@ export default function TambahDataTab({
   }
 
   function handleIsiDariPemohon(row: PendaftaranRow) {
+    setTargetRecord(null);
     const raw = row.data_raw || {};
     setFormData((prev) => ({
       ...prev,
@@ -107,7 +187,21 @@ export default function TambahDataTab({
           }
         : {}),
     }));
-    onSuccess(`Data pemohon "${row.nama}" berhasil diisikan!`);
+    onSuccess(`Data pemohon "${row.nama}" disalin (akan dibuat ID baru saat disimpan).`);
+  }
+
+  function handleTarikUntukUbahLayanan(row: PendaftaranRow) {
+    if (!layanan) return;
+    const raw = { ...(row.data_raw || {}) };
+    raw.nama_lengkap = raw.nama_lengkap || row.nama;
+    raw.no_hp = raw.no_hp || row.hp || "";
+
+    const mapped = mapPartyFieldsForService(raw, layanan, row.nama);
+    setTargetRecord(row);
+    setFormData(mapped);
+    onSuccess(
+      `Seluruh data ${row.id} (${row.layanan}) ditarik ke ${layanan}. Kode ID tetap ${row.id}!`
+    );
   }
 
   function handleFileChange(jenis: string, fileList: FileList | null) {
@@ -136,7 +230,27 @@ export default function TambahDataTab({
 
     setSubmitting(true);
     try {
-      const saved = await saveDataToServer({ layanan, data: formData });
+      let savedId = "";
+
+      if (targetRecord) {
+        const namaSimpan =
+          formData.nama_lengkap?.trim() ||
+          formData.almarhum_nama?.trim() ||
+          targetRecord.nama;
+        const hpSimpan = formData.no_hp?.trim() || targetRecord.hp || "";
+        const updated = await updateAllData(targetRecord.id, {
+          layanan,
+          nama: namaSimpan,
+          hp: hpSimpan,
+          status: targetRecord.status_berkas,
+          catatan: targetRecord.catatan_admin || "",
+          rawData: formData,
+        });
+        savedId = updated.id;
+      } else {
+        const saved = await saveDataToServer({ layanan, data: formData });
+        savedId = saved.id;
+      }
 
       const allFiles: { file: File; jenisUpload: string }[] = [];
       for (const [jenis, list] of Object.entries(filesMap)) {
@@ -146,15 +260,24 @@ export default function TambahDataTab({
       }
 
       if (allFiles.length > 0) {
-        await uploadMultipleFiles(allFiles, saved.id);
+        await uploadMultipleFiles(allFiles, savedId);
         onSuccess(
-          `Data & ${allFiles.length} file berhasil disimpan! ID: ${saved.id}`
+          targetRecord
+            ? `Layanan diubah ke ${layanan} & ${allFiles.length} file disimpan! ID tetap: ${savedId}`
+            : `Data & ${allFiles.length} file berhasil disimpan! ID: ${savedId}`
         );
       } else {
-        onSuccess(`Data berhasil disimpan! ID: ${saved.id}`);
+        onSuccess(
+          targetRecord
+            ? `Data berhasil diubah ke layanan ${layanan}! Kode ID tetap: ${savedId}`
+            : `Data berhasil disimpan! ID: ${savedId}`
+        );
       }
 
       setLayanan("");
+      setTargetRecord(null);
+      setSearchResults([]);
+      setSearchKeyword("");
       setFormData({ status_bayar: "LUNAS", jumlah_anak: "0" });
       setFilesMap({});
       onSaved();
@@ -200,20 +323,54 @@ export default function TambahDataTab({
 
       {layanan && (
         <>
-          {/* Cari Pemohon Sebelumnya */}
+          {/* Banner Mode Ubah Layanan (ID Tetap) */}
+          {targetRecord && (
+            <div className="bg-indigo-50 border-2 border-indigo-400 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-indigo-950">
+                <div className="font-extrabold">
+                  🔄 Mode Pindah Layanan — Kode ID Tetap:{" "}
+                  <span className="font-mono text-indigo-700">
+                    {targetRecord.id}
+                  </span>
+                </div>
+                <div className="text-[11px] text-indigo-700 mt-0.5">
+                  Layanan sebelumnya: <strong>{targetRecord.layanan}</strong> →
+                  Diubah ke: <strong>{layanan}</strong> (data tanah, batas,
+                  saksi, dan file lampiran tetap terjaga).
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTargetRecord(null)}
+                className="px-3 py-1.5 rounded-lg bg-white border border-indigo-300 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100"
+              >
+                ✕ Batal (Buat ID Baru)
+              </button>
+            </div>
+          )}
+
+          {/* Cari Pemohon Sebelumnya / Tarik Data untuk Pindah Layanan */}
           <div className="bg-amber-50 rounded-xl p-5 border-2 border-amber-300">
             <h4 className="text-xs font-bold text-amber-800 mb-1">
-              ⚡ Cari Pemohon Sebelumnya
+              ⚡ Tarik Data Sebelumnya (Cari Nama atau ID Registrasi)
             </h4>
             <p className="text-[11px] text-amber-700 mb-3">
-              Cari data pemohon yang pernah terdaftar di Supabase untuk pengisian cepat.
+              Cari berdasarkan <strong>Nama</strong> atau{" "}
+              <strong>ID (mis. REG-996629)</strong>. Anda bisa menyalin data
+              untuk ID baru, atau <strong>mengubah jenis layanan (mis. Ahli Waris → Jual Beli / Hibah) dengan Kode ID tetap sama</strong>.
             </p>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
-                placeholder="🔍 Ketik nama pemohon..."
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleCariPemohon();
+                  }
+                }}
+                placeholder="🔍 Ketik nama pemohon atau ID (REG-...)..."
                 className="flex-1 px-3 py-2 border-2 border-amber-400 rounded-lg text-xs bg-white"
               />
               <button
@@ -225,24 +382,41 @@ export default function TambahDataTab({
               </button>
             </div>
             {searchResults.length > 0 && (
-              <div className="mt-3 space-y-1.5 max-h-48 overflow-y-auto">
+              <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
                 {searchResults.map((item) => (
                   <div
                     key={item.id}
-                    onClick={() => handleIsiDariPemohon(item)}
-                    className="p-2.5 bg-white border border-amber-200 rounded-lg cursor-pointer hover:bg-amber-100/60 flex justify-between items-center text-xs"
+                    className="p-3 bg-white border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div>
                       <div className="font-bold text-slate-800">
-                        👤 {item.nama}
+                        👤 {item.nama}{" "}
+                        <span className="ml-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px]">
+                          {item.layanan}
+                        </span>
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        📱 {item.hp} • 🆔 {item.id}
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        🆔 <span className="font-mono font-bold">{item.id}</span> • 📱{" "}
+                        {item.hp || "-"} • 🌱 {item.data_raw?.jenis_tanah || "-"} • 📍{" "}
+                        {item.data_raw?.dusun || "-"}
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold text-indigo-600">
-                      Pilih →
-                    </span>
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleIsiDariPemohon(item)}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold"
+                      >
+                        Salin Pemohon (ID Baru)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleTarikUntukUbahLayanan(item)}
+                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold"
+                      >
+                        🔄 Tarik & Ubah Layanan (ID Tetap)
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -818,7 +992,11 @@ export default function TambahDataTab({
             disabled={submitting}
             className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-bold shadow"
           >
-            {submitting ? "⏳ Menyimpan ke Supabase..." : "💾 Simpan Data Pendaftaran"}
+            {submitting
+              ? "⏳ Menyimpan ke Supabase..."
+              : targetRecord
+              ? `💾 Simpan Perubahan ke ${layanan} (ID Tetap: ${targetRecord.id})`
+              : "💾 Simpan Data Pendaftaran"}
           </button>
         </>
       )}

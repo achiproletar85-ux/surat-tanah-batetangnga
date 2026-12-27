@@ -205,6 +205,7 @@ export async function saveDataToServer(payload: {
 export async function updateAllData(
   id: string,
   payload: {
+    layanan?: LayananType;
     nama: string;
     hp: string;
     status: StatusBerkas;
@@ -213,23 +214,32 @@ export async function updateAllData(
   }
 ): Promise<PendaftaranRow> {
   const sb = getSupabaseClient();
+  const updateBody: Record<string, unknown> = {
+    nama: payload.nama,
+    hp: payload.hp,
+    pembayaran: payload.rawData.status_bayar || "LUNAS",
+    status_berkas: payload.status,
+    catatan_admin: payload.catatan,
+    data_raw: payload.rawData,
+  };
+  if (payload.layanan) {
+    updateBody.layanan = payload.layanan;
+  }
+
   const { data, error } = await sb
     .from("pendaftaran")
-    .update({
-      nama: payload.nama,
-      hp: payload.hp,
-      pembayaran: payload.rawData.status_bayar || "LUNAS",
-      status_berkas: payload.status,
-      catatan_admin: payload.catatan,
-      data_raw: payload.rawData,
-    })
+    .update(updateBody)
     .eq("id", id)
     .select()
     .single();
 
   if (error) throw new Error(error.message);
 
-  await logAktivitas("EDIT DATA", id, `Status: ${payload.status}`);
+  await logAktivitas(
+    payload.layanan ? "UBAH LAYANAN / EDIT DATA" : "EDIT DATA",
+    id,
+    `${payload.layanan ? `Layanan: ${payload.layanan} • ` : ""}Status: ${payload.status}`
+  );
   return data as PendaftaranRow;
 }
 
@@ -261,12 +271,13 @@ export async function deleteData(id: string): Promise<void> {
 export async function cariPemohonByNama(keyword: string): Promise<PendaftaranRow[]> {
   if (!isSupabaseConfigured() || keyword.trim().length < 2) return [];
   const sb = getSupabaseClient();
+  const q = keyword.trim();
   const { data, error } = await sb
     .from("pendaftaran")
     .select("*")
-    .ilike("nama", `%${keyword.trim()}%`)
+    .or(`nama.ilike.%${q}%,id.ilike.%${q}%`)
     .order("created_at", { ascending: false })
-    .limit(10);
+    .limit(15);
 
   if (error) return [];
   return (data || []) as PendaftaranRow[];
