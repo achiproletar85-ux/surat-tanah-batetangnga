@@ -916,7 +916,7 @@ export default function KeuanganPtslTab({
                               : "hover:bg-slate-50"
                           }
                         >
-                          <td className="py-2.5 px-3.5 font-mono font-bold text-indigo-600">
+                          <td className="py-2.5 px-3.5 font-mono font-bold text-indigo-600 whitespace-nowrap">
                             {p.id}
                           </td>
                           <td className="py-2.5 px-3.5">
@@ -940,13 +940,13 @@ export default function KeuanganPtslTab({
                           <td className="py-2.5 px-3.5 text-right font-extrabold text-slate-800">
                             Rp {p.payTotal.toLocaleString("id-ID")}
                           </td>
-                          <td className="py-2.5 px-3.5 text-center">
+                          <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                             {p.sudahBayar ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold whitespace-nowrap">
                                 ✅ Sudah Bayar
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">
                                 ⏳ Belum Bayar
                               </span>
                             )}

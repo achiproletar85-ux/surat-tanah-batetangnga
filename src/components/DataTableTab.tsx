@@ -70,7 +70,9 @@ export default function DataTableTab({
   onOpenTabelKosong,
   onOpenGroupByNik,
 }: DataTableTabProps) {
-  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [viewMode, setViewMode] = useState<"table" | "grid">(() =>
+    typeof window !== "undefined" && window.innerWidth < 1024 ? "grid" : "table"
+  );
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");

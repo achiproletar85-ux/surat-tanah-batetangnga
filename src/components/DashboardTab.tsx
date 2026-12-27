@@ -341,10 +341,10 @@ export default function DashboardTab({
                   </div>
                   <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full flex items-center pl-2.5 text-[10px] font-bold text-white transition-all duration-700"
+                      className="h-full rounded-full flex items-center pl-2.5 text-[10px] font-bold text-white whitespace-nowrap overflow-hidden transition-all duration-700"
                       style={{ width: `${pct}%`, backgroundColor: d.color }}
                     >
-                      {pct > 22 ? `${d.count} data` : ""}
+                      {pct > 28 ? `${d.count} data` : ""}
                     </div>
                   </div>
                   <div className="w-10 text-right text-xs font-extrabold text-slate-700">
