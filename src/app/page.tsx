@@ -12,6 +12,7 @@ import {
   Database,
   Landmark,
   LogOut,
+  Wallet,
 } from "lucide-react";
 import { DashboardStats, PendaftaranRow } from "@/types/pendaftaran";
 import { deleteData, fetchAdminData, getStatistics } from "@/lib/api";
@@ -21,6 +22,7 @@ import DashboardTab from "@/components/DashboardTab";
 import DataTableTab from "@/components/DataTableTab";
 import TambahDataTab from "@/components/TambahDataTab";
 import FilesTab from "@/components/FilesTab";
+import KeuanganPtslTab from "@/components/KeuanganPtslTab";
 import {
   CetakSuratModal,
   EditModal,
@@ -31,7 +33,7 @@ import {
   TabelKosongModal,
 } from "@/components/Modals";
 
-type TabType = "dashboard" | "data" | "tambah" | "files";
+type TabType = "dashboard" | "data" | "tambah" | "keuangan" | "files";
 
 interface ToastItem {
   id: number;
@@ -169,6 +171,10 @@ export default function AdminPage() {
       title: "Tambah Pendaftaran Baru",
       subtitle: "Input permohonan Hibah, Jual Beli, atau Ahli Waris",
     },
+    keuangan: {
+      title: "Keuangan PTSL",
+      subtitle: "Catat pembayaran cicilan peserta, pemasukan, pengeluaran & kwitansi",
+    },
     files: {
       title: "Arsip Dokumen Upload",
       subtitle: "Dokumen persyaratan (Google Drive & Supabase Storage)",
@@ -196,6 +202,11 @@ export default function AdminPage() {
       id: "tambah",
       label: "Tambah Data",
       icon: <PlusCircle className="w-4 h-4" />,
+    },
+    {
+      id: "keuangan",
+      label: "Keuangan PTSL",
+      icon: <Wallet className="w-4 h-4" />,
     },
     {
       id: "files",
@@ -420,6 +431,14 @@ export default function AdminPage() {
               onSuccess={(m) => showToast(m, "success")}
               onError={(m) => showToast(m, "error")}
               onSaved={loadAll}
+            />
+          )}
+
+          {activeTab === "keuangan" && (
+            <KeuanganPtslTab
+              pendaftaranList={data}
+              onSuccess={(m) => showToast(m, "success")}
+              onError={(m) => showToast(m, "error")}
             />
           )}
 

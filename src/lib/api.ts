@@ -3,6 +3,7 @@ import { generateRegId } from "./utils";
 import {
   DashboardStats,
   DataRaw,
+  KeuanganPtslRow,
   LayananType,
   LogAktivitasRow,
   PendaftaranRow,
@@ -383,4 +384,87 @@ export async function getRecentLogs(limit = 30): Promise<LogAktivitasRow[]> {
     .limit(limit);
   if (error) return [];
   return (data || []) as LogAktivitasRow[];
+}
+
+/* ==================== KEUANGAN PTSL ==================== */
+export async function fetchKeuanganPtsl(): Promise<{
+  rows: KeuanganPtslRow[];
+  tableMissing: boolean;
+}> {
+  if (!isSupabaseConfigured()) return { rows: [], tableMissing: false };
+  const sb = getSupabaseClient();
+  const { data, error } = await sb
+    .from("keuangan_ptsl")
+    .select("*")
+    .order("tanggal", { ascending: false });
+
+  if (error) {
+    if (
+      error.message.includes("does not exist") ||
+      error.message.includes("keuangan_ptsl")
+    ) {
+      return { rows: [], tableMissing: true };
+    }
+    throw new Error(error.message);
+  }
+  return { rows: (data || []) as KeuanganPtslRow[], tableMissing: false };
+}
+
+export async function uploadBuktiKeuangan(file: File, trxId: string): Promise<string> {
+  const sb = getSupabaseClient();
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `keuangan/${trxId}_${safeName}`;
+  const { error } = await sb.storage
+    .from("dokumen-sertifikat")
+    .upload(path, file, { upsert: true });
+  if (error) throw new Error(error.message);
+  const { data } = sb.storage.from("dokumen-sertifikat").getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function saveTransaksiKeuangan(payload: {
+  jenis: string;
+  id_pemohon: string;
+  nominal: number;
+  keterangan: string;
+  buktiFile?: File | null;
+}): Promise<KeuanganPtslRow> {
+  const sb = getSupabaseClient();
+  const idTrx = `TRX-${Date.now()}`;
+  let urlBukti = "-";
+  if (payload.buktiFile) {
+    urlBukti = await uploadBuktiKeuangan(payload.buktiFile, idTrx);
+  }
+
+  const { data, error } = await sb
+    .from("keuangan_ptsl")
+    .insert({
+      id_transaksi: idTrx,
+      tanggal: new Date().toISOString(),
+      jenis: payload.jenis,
+      id_pemohon: payload.id_pemohon || "-",
+      nominal: payload.nominal,
+      keterangan: payload.keterangan || "-",
+      url_bukti: urlBukti,
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  await logAktivitas(
+    "TRANSAKSI KEUANGAN",
+    payload.id_pemohon || idTrx,
+    `${idTrx} | ${payload.jenis} | Rp ${payload.nominal.toLocaleString("id-ID")}`
+  );
+  return data as KeuanganPtslRow;
+}
+
+export async function deleteTransaksiKeuangan(idTrx: string): Promise<void> {
+  const sb = getSupabaseClient();
+  const { error } = await sb
+    .from("keuangan_ptsl")
+    .delete()
+    .eq("id_transaksi", idTrx);
+  if (error) throw new Error(error.message);
+  await logAktivitas("HAPUS TRANSAKSI", idTrx, "Transaksi keuangan dihapus");
 }

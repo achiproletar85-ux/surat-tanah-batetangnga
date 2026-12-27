@@ -99,6 +99,17 @@ export interface LogAktivitasRow {
   admin: string;
 }
 
+export interface KeuanganPtslRow {
+  id_transaksi: string;
+  tanggal: string;
+  jenis: string;
+  id_pemohon: string;
+  nominal: number;
+  keterangan: string;
+  url_bukti: string;
+  modified_at?: string | null;
+}
+
 export interface DashboardStats {
   total: number;
   todayNew: number;
