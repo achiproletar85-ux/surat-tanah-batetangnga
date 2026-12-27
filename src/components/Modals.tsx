@@ -31,6 +31,7 @@ import {
   terbilang,
 } from "@/lib/utils";
 import { generateSuratHtml } from "@/lib/suratTemplate";
+import { escapeHtml, printHtmlDocument } from "@/lib/printHelper";
 
 /* ===================== 1. MODAL UPDATE STATUS ===================== */
 export function StatusModal({
@@ -1056,6 +1057,68 @@ export function RekapModal({
 
   if (!open) return null;
 
+  function handlePrintRekap() {
+    const rowsHtml = grouped
+      .map(([dusun, items]) => {
+        const header = `<tr class="group-row"><td colspan="6">📍 DUSUN: ${escapeHtml(dusun).toUpperCase()} (${items.length} data)</td></tr>`;
+        const itemRows = items
+          .map((item, idx) => {
+            const st =
+              STATUS_CONFIG[item.status_berkas] || STATUS_CONFIG.PENDING;
+            const lay = LAYANAN_CONFIG[item.layanan] || LAYANAN_CONFIG.HIBAH;
+            const bg =
+              item.status_berkas === "SUDAH_DIUKUR"
+                ? ' style="background:#ecfdf5;"'
+                : item.status_berkas === "DITOLAK"
+                ? ' style="background:#fef2f2;"'
+                : "";
+            return `<tr${bg}>
+              <td align="center">${idx + 1}</td>
+              <td><b>${escapeHtml(item.nama)}</b><br/><small>${escapeHtml(item.id)} • ${escapeHtml(item.hp || "-")}</small></td>
+              <td>${escapeHtml(lay.label)}</td>
+              <td>${escapeHtml(item.data_raw?.jenis_tanah || "-")}</td>
+              <td>${escapeHtml(item.data_raw?.alamat_tanah || "-")}</td>
+              <td align="center">${escapeHtml(st.label)}</td>
+            </tr>`;
+          })
+          .join("");
+        return header + itemRows;
+      })
+      .join("");
+
+    const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap Dusun</title>
+    <style>
+      @page { size: A4 landscape; margin: 10mm; }
+      body { font-family: Arial, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }
+      h2 { text-align: center; margin: 0 0 4px 0; font-size: 13pt; }
+      p.sub { text-align: center; margin: 0 0 12px 0; font-size: 9pt; color: #475569; }
+      table { width: 100%; border-collapse: collapse; }
+      thead { display: table-header-group; }
+      th { background: #1e293b; color: #fff; padding: 6px; border: 1px solid #334155; font-size: 8.5pt; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      td { padding: 5px 6px; border: 1px solid #cbd5e1; font-size: 8.5pt; vertical-align: top; }
+      tr { page-break-inside: avoid; }
+      tr.group-row td { background: #e0e7ff; color: #312e81; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .footer { margin-top: 10px; font-size: 8.5pt; text-align: right; color: #475569; }
+    </style></head><body>
+      <h2>REKAP DATA PERMOHONAN SERTIFIKAT PER DUSUN</h2>
+      <p class="sub">Desa Batetangnga, Kec. Binuang, Kab. Polewali Mandar • ${escapeHtml(formatTanggalLengkap())} • Filter: ${selectedDusun === "all" ? "Semua Dusun" : escapeHtml(selectedDusun)} (${filtered.length} data)</p>
+      <table>
+        <thead><tr>
+          <th width="32" style="text-align:center;">No</th>
+          <th>Nama / ID / HP</th>
+          <th width="85">Layanan</th>
+          <th width="85">Jenis Tanah</th>
+          <th>Alamat Tanah</th>
+          <th width="90" style="text-align:center;">Status</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="footer">Total: ${filtered.length} data • ${grouped.length} dusun</div>
+    </body></html>`;
+
+    printHtmlDocument(docHtml);
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-6 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-xl relative">
@@ -1163,7 +1226,7 @@ export function RekapModal({
             Tutup
           </button>
           <button
-            onClick={() => window.print()}
+            onClick={handlePrintRekap}
             className="px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-bold"
           >
             🖨️ Cetak / Simpan PDF
@@ -1213,6 +1276,64 @@ export function TabelKosongModal({
   }, [data, dusun, statusUkur]);
 
   if (!open) return null;
+
+  function handlePrintTabelKosong() {
+    const rowsHtml = filtered
+      .map((item, idx) => {
+        const bg =
+          item.status_berkas === "SUDAH_DIUKUR"
+            ? ' style="background:#ecfdf5;"'
+            : item.status_berkas === "DITOLAK"
+            ? ' style="background:#fef2f2;"'
+            : "";
+        return `<tr${bg}>
+          <td align="center">${idx + 1}</td>
+          <td><b>${escapeHtml(item.id)}</b></td>
+          <td>${escapeHtml(item.nama)}</td>
+          <td>${escapeHtml(item.hp || "-")}</td>
+          <td>${escapeHtml(getPihakPertama(item))}</td>
+          <td>${escapeHtml(item.data_raw?.alamat_tanah || "-")}</td>
+          <td>${escapeHtml(item.data_raw?.nik || "-")}</td>
+          <td>${escapeHtml(item.data_raw?.jenis_tanah || "-")}</td>
+          <td>${escapeHtml(item.layanan)}</td>
+          <td>${escapeHtml(item.status_berkas)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tabel Pengukuran Lapangan</title>
+    <style>
+      @page { size: A4 landscape; margin: 10mm; }
+      body { font-family: Arial, sans-serif; font-size: 9pt; color: #111; margin: 0; }
+      h2 { text-align: center; margin: 0 0 4px 0; font-size: 13pt; }
+      p.sub { text-align: center; margin: 0 0 12px 0; font-size: 9pt; color: #475569; }
+      table { width: 100%; border-collapse: collapse; }
+      thead { display: table-header-group; }
+      th { background: #1e293b; color: #fff; padding: 5px; border: 1px solid #334155; font-size: 8pt; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      td { padding: 4px 5px; border: 1px solid #cbd5e1; font-size: 8pt; vertical-align: top; }
+      tr { page-break-inside: avoid; }
+    </style></head><body>
+      <h2>TABEL DATA PENGUKURAN LAPANGAN</h2>
+      <p class="sub">Desa Batetangnga • ${escapeHtml(formatTanggalLengkap())} • Total: ${filtered.length} baris</p>
+      <table>
+        <thead><tr>
+          <th width="28" style="text-align:center;">No</th>
+          <th>REG/ID</th>
+          <th>Nama Pemohon</th>
+          <th>No HP</th>
+          <th>Pihak Pertama</th>
+          <th>Alamat Tanah</th>
+          <th>NIK</th>
+          <th>Jenis Tanah</th>
+          <th>Jenis Surat</th>
+          <th>Status</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </body></html>`;
+
+    printHtmlDocument(docHtml);
+  }
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -1315,7 +1436,7 @@ export function TabelKosongModal({
             Tutup
           </button>
           <button
-            onClick={() => window.print()}
+            onClick={handlePrintTabelKosong}
             className="px-4 py-2 rounded-lg bg-pink-600 text-white text-xs font-bold"
           >
             🖨️ Cetak / Download PDF
@@ -1348,6 +1469,57 @@ export function GroupByNikModal({
   }, [data]);
 
   if (!open) return null;
+
+  function handlePrintGroupByNik() {
+    const groupsHtml = groups
+      .map(([label, items], gIdx) => {
+        const groupHeader = `<tr class="group-row"><td colspan="6">${gIdx + 1}. 👤 ${escapeHtml(label)} — <b>${items.length} bidang tanah</b></td></tr>`;
+        const itemRows = items
+          .map(
+            (it, i) => `<tr>
+              <td align="center">${i + 1}</td>
+              <td><b>${escapeHtml(it.id)}</b></td>
+              <td>${escapeHtml(it.layanan)}</td>
+              <td>${escapeHtml(it.data_raw?.jenis_tanah || "-")}</td>
+              <td>${escapeHtml(it.data_raw?.dusun || "-")} (${escapeHtml(it.data_raw?.alamat_tanah || "-")})</td>
+              <td align="center">${escapeHtml(it.status_berkas)}</td>
+            </tr>`
+          )
+          .join("");
+        return groupHeader + itemRows;
+      })
+      .join("");
+
+    const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Group by NIK/Nama</title>
+    <style>
+      @page { size: A4 portrait; margin: 10mm; }
+      body { font-family: Arial, sans-serif; font-size: 9pt; color: #111; margin: 0; }
+      h2 { text-align: center; margin: 0 0 4px 0; font-size: 13pt; }
+      p.sub { text-align: center; margin: 0 0 12px 0; font-size: 9pt; color: #475569; }
+      table { width: 100%; border-collapse: collapse; }
+      thead { display: table-header-group; }
+      th { background: #1e293b; color: #fff; padding: 5px; border: 1px solid #334155; font-size: 8pt; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      td { padding: 4px 5px; border: 1px solid #cbd5e1; font-size: 8pt; vertical-align: top; }
+      tr { page-break-inside: avoid; }
+      tr.group-row td { background: #eef2ff; color: #312e81; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    </style></head><body>
+      <h2>PENGELOMPOKAN PEMOHON (NIK / NAMA)</h2>
+      <p class="sub">Desa Batetangnga • ${escapeHtml(formatTanggalLengkap())} • ${groups.length} pemohon unik (${data.length} berkas)</p>
+      <table>
+        <thead><tr>
+          <th width="28" style="text-align:center;">No</th>
+          <th width="85">ID</th>
+          <th width="75">Layanan</th>
+          <th width="80">Jenis Tanah</th>
+          <th>Dusun & Lokasi</th>
+          <th width="90" style="text-align:center;">Status</th>
+        </tr></thead>
+        <tbody>${groupsHtml}</tbody>
+      </table>
+    </body></html>`;
+
+    printHtmlDocument(docHtml);
+  }
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -1403,7 +1575,7 @@ export function GroupByNikModal({
             Tutup
           </button>
           <button
-            onClick={() => window.print()}
+            onClick={handlePrintGroupByNik}
             className="px-4 py-2 rounded-lg bg-purple-600 text-white text-xs font-bold"
           >
             🖨️ Cetak PDF
