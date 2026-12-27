@@ -93,10 +93,8 @@ export default function AdminPage() {
     if (!configured || !authenticated) return;
     setLoading(true);
     try {
-      const [rows, st] = await Promise.all([
-        fetchAdminData({}),
-        getStatistics(),
-      ]);
+      const rows = await fetchAdminData({});
+      const st = await getStatistics(rows);
       setData(rows);
       setStats(st);
     } catch (err) {

@@ -85,7 +85,9 @@ export async function fetchAdminData(filters: FetchFilter = {}): Promise<Pendaft
   return rows;
 }
 
-export async function getStatistics(): Promise<DashboardStats> {
+export async function getStatistics(
+  prefetchedRows?: PendaftaranRow[]
+): Promise<DashboardStats> {
   const empty: DashboardStats = {
     total: 0,
     todayNew: 0,
@@ -104,7 +106,7 @@ export async function getStatistics(): Promise<DashboardStats> {
   };
 
   if (!isSupabaseConfigured()) return empty;
-  const rows = await fetchAdminData({});
+  const rows = prefetchedRows ?? (await fetchAdminData({}));
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const dusunMap: Record<string, number> = {};
