@@ -240,55 +240,55 @@ export function generateSuratHtml(
       : `Demikian Pernyataan Pengalihan Hak Milik tanah ini kami buat dan kami tanda tangani bersama dihadapan 2 (dua) orang Saksi yang tersebut namanya dibawah ini untuk dipergunakan seperlunya dan sebagai bukti dikemudian hari.`;
 
     bodyHtml = `
-      <p style="margin:0 0 8px 0;">Yang bertanda tangan dibawah ini :</p>
+      <p style="margin:0 0 5px 0;">Yang bertanda tangan dibawah ini :</p>
 
-      <table width="100%" cellspacing="0" cellpadding="2" style="margin-bottom:4px;">
-        <tr><td width="165">N a m a</td><td width="12">:</td><td><b>${esc(p1Nama).toUpperCase()}</b></td></tr>
+      <table width="100%" cellspacing="0" cellpadding="1" style="margin-bottom:2px;">
+        <tr><td width="160">N a m a</td><td width="12">:</td><td><b>${esc(p1Nama).toUpperCase()}</b></td></tr>
         <tr><td>Tempat/Tanggal Lahir</td><td>:</td><td>${esc(p1Ttl)}</td></tr>
         <tr><td>Umur</td><td>:</td><td>${esc(hitungUmur(p1Tgl))}</td></tr>
         <tr><td>Pekerjaan</td><td>:</td><td>${esc(p1Pekerjaan || "-")}</td></tr>
         <tr><td>Alamat</td><td>:</td><td>${esc(p1Alamat || "-")}</td></tr>
       </table>
-      <p style="margin:4px 0 12px 115px; font-weight:bold;">Selanjutnya disebut PIHAK PERTAMA</p>
+      <p style="margin:2px 0 8px 115px; font-weight:bold;">Selanjutnya disebut PIHAK PERTAMA</p>
 
-      <table width="100%" cellspacing="0" cellpadding="2" style="margin-bottom:4px;">
-        <tr><td width="165">N a m a</td><td width="12">:</td><td><b>${esc(p2Nama).toUpperCase()}</b></td></tr>
+      <table width="100%" cellspacing="0" cellpadding="1" style="margin-bottom:2px;">
+        <tr><td width="160">N a m a</td><td width="12">:</td><td><b>${esc(p2Nama).toUpperCase()}</b></td></tr>
         <tr><td>Tempat/Tanggal Lahir</td><td>:</td><td>${esc(p2Ttl)}</td></tr>
         <tr><td>Umur</td><td>:</td><td>${esc(hitungUmur(p2Tgl))}</td></tr>
         <tr><td>Pekerjaan</td><td>:</td><td>${esc(p2Pekerjaan || "-")}</td></tr>
         <tr><td>Alamat</td><td>:</td><td>${esc(p2Alamat || "-")}</td></tr>
       </table>
-      <p style="margin:4px 0 12px 115px; font-weight:bold;">Selanjutnya disebut PIHAK KEDUA</p>
+      <p style="margin:2px 0 8px 115px; font-weight:bold;">Selanjutnya disebut PIHAK KEDUA</p>
 
-      <p style="text-align:justify; margin:0 0 8px 0;">${isiPernyataan}</p>
+      <p style="text-align:justify; margin:0 0 6px 0;">${isiPernyataan}</p>
 
-      <table width="100%" cellspacing="0" cellpadding="2" style="margin-bottom:8px;">
-        <tr><td width="165">Utara</td><td width="12">:</td><td>${esc(formatBatas(raw.batas_utara))}</td></tr>
+      <table width="100%" cellspacing="0" cellpadding="1" style="margin-bottom:6px;">
+        <tr><td width="160">Utara</td><td width="12">:</td><td>${esc(formatBatas(raw.batas_utara))}</td></tr>
         <tr><td>Timur</td><td>:</td><td>${esc(formatBatas(raw.batas_timur))}</td></tr>
         <tr><td>Selatan</td><td>:</td><td>${esc(formatBatas(raw.batas_selatan))}</td></tr>
         <tr><td>Barat</td><td>:</td><td>${esc(formatBatas(raw.batas_barat))}</td></tr>
       </table>
 
-      <p style="text-align:justify; margin:0 0 6px 0;">${isiPenerimaan}</p>
-      <p style="text-align:justify; margin:0 0 14px 0;">${penutup}</p>
+      <p style="text-align:justify; margin:0 0 4px 0;">${isiPenerimaan}</p>
+      <p style="text-align:justify; margin:0 0 10px 0;">${penutup}</p>
 
-      <p align="right" style="margin:0 0 6px 0;">Batetangnga, ${esc(tanggalSurat)}</p>
+      <p align="right" style="margin:0 0 4px 0;">Batetangnga, ${esc(tanggalSurat)}</p>
 
-      <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:16px;">
+      <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:10px;">
         <tr>
           <td width="50%" align="center" valign="top">
             <div>Pihak Kedua</div>
             <div>${isHibah ? "Yang Menerima Hibah," : "Yang Menerima Pengoperan,"}</div>
-            <div style="height:62px;">&nbsp;</div>
+            <div style="height:46px;">&nbsp;</div>
             <div style="font-weight:bold; text-transform:uppercase;">${esc(p2Nama)}</div>
           </td>
           <td width="50%" align="center" valign="top">
             <div>Pihak Pertama</div>
             <div>${isHibah ? "Yang Memberikan Hibah," : "Yang Melakukan Pengoperan,"}</div>
-            <table width="100%" cellspacing="0" cellpadding="0" style="height:62px;">
+            <table width="100%" cellspacing="0" cellpadding="0" style="height:46px;">
               <tr>
                 <td align="left" valign="middle" style="padding-left:28px;">
-                  <table cellspacing="0" cellpadding="3" style="border:1px solid #000; font-size:9pt; line-height:1.2;">
+                  <table cellspacing="0" cellpadding="2" style="border:1px solid #000; font-size:8.5pt; line-height:1.15;">
                     <tr><td align="center">Materai<br/>Rp. 10000,-</td></tr>
                   </table>
                 </td>
@@ -299,8 +299,8 @@ export function generateSuratHtml(
         </tr>
       </table>
 
-      <p align="center" style="margin:0 0 8px 0;">Saksi-Saksi :</p>
-      <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:18px;">
+      <p align="center" style="margin:0 0 5px 0;">Saksi-Saksi :</p>
+      <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:12px;">
         <tr>
           <td width="50%" align="center" style="font-weight:bold; text-transform:uppercase;">1. ${esc(raw.saksi1_nama || "........................")}</td>
           <td width="50%" align="center" style="font-weight:bold; text-transform:uppercase;">2. ${esc(raw.saksi2_nama || "........................")}</td>
@@ -315,10 +315,10 @@ export function generateSuratHtml(
               <tr><td width="65">Nomor</td><td width="10">:</td><td>${esc(nomorSurat)}</td></tr>
               <tr><td>Tanggal</td><td>:</td><td>${esc(tanggalSurat)}</td></tr>
             </table>
-            <div align="center" style="margin-top:6px;">
+            <div align="center" style="margin-top:4px;">
               <div>Diketahui Oleh</div>
               <div>Kepala Desa Batetangnga</div>
-              <div style="height:56px;">&nbsp;</div>
+              <div style="height:44px;">&nbsp;</div>
               <div style="font-weight:bold; text-decoration:underline; text-transform:uppercase;">${esc(kepalaDesa)}</div>
             </div>
           </td>
@@ -334,12 +334,12 @@ export function generateSuratHtml(
   <title>${esc(judul)}</title>
   <style>
     @page {
-      size: A4 portrait;
-      margin: 10mm 10mm 10mm 10mm;
+      size: 8.5in 13in;
+      margin: 10mm 12mm 10mm 12mm;
     }
     @page Section1 {
-      size: 210mm 297mm;
-      margin: 10mm 10mm 10mm 10mm;
+      size: 8.5in 13in;
+      margin: 10mm 12mm 10mm 12mm;
       mso-header-margin: 10mm;
       mso-footer-margin: 10mm;
     }
@@ -348,8 +348,8 @@ export function generateSuratHtml(
     }
     body {
       font-family: "Times New Roman", Times, serif;
-      font-size: 11.5pt;
-      line-height: 1.45;
+      font-size: ${isAhliWaris ? "11.5pt" : "11pt"};
+      line-height: ${isAhliWaris ? "1.45" : "1.32"};
       color: #000000;
       margin: 0;
       padding: 0;
@@ -361,7 +361,7 @@ export function generateSuratHtml(
 </head>
 <body>
   <div class="Section1">
-    <div align="center" style="font-size:13pt; font-weight:bold; text-decoration:underline; margin-bottom:16px;">
+    <div align="center" style="font-size:13pt; font-weight:bold; text-decoration:underline; margin-bottom:${isAhliWaris ? "16px" : "10px"};">
       ${esc(judul)}
     </div>
     ${bodyHtml}
