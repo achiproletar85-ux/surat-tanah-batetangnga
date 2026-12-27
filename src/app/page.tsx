@@ -61,6 +61,7 @@ const EMPTY_STATS: DashboardStats = {
 export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [userRole, setUserRole] = useState<"admin" | "bendahara">("admin");
   const [activeTab, setActiveTab] = useState<TabType>("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
@@ -111,7 +112,12 @@ export default function AdminPage() {
   useEffect(() => {
     fetch("/api/auth/session")
       .then((r) => r.json())
-      .then((d) => setAuthenticated(Boolean(d?.authenticated)))
+      .then((d) => {
+        setAuthenticated(Boolean(d?.authenticated));
+        if (d?.role === "bendahara" || d?.role === "admin") {
+          setUserRole(d.role);
+        }
+      })
       .catch(() => setAuthenticated(false))
       .finally(() => setAuthChecked(true));
   }, []);
@@ -141,7 +147,14 @@ export default function AdminPage() {
   }
 
   if (!authenticated) {
-    return <LoginScreen onSuccess={() => setAuthenticated(true)} />;
+    return (
+      <LoginScreen
+        onSuccess={(role) => {
+          setUserRole(role);
+          setAuthenticated(true);
+        }}
+      />
+    );
   }
 
   async function handleDelete(id: string) {
@@ -323,7 +336,16 @@ export default function AdminPage() {
                 {configured ? "Supabase Terhubung" : "Belum Terhubung"}
               </div>
               <div className="text-[10px] text-slate-400 truncate">
-                {stats.total} berkas tersimpan
+                {stats.total} berkas •{" "}
+                <span
+                  className={
+                    userRole === "bendahara"
+                      ? "text-amber-300 font-bold"
+                      : "text-indigo-300 font-bold"
+                  }
+                >
+                  {userRole === "bendahara" ? "👑 Bendahara" : "👤 Admin"}
+                </span>
               </div>
             </div>
           </div>
@@ -437,6 +459,8 @@ export default function AdminPage() {
           {activeTab === "keuangan" && (
             <KeuanganPtslTab
               pendaftaranList={data}
+              userRole={userRole}
+              onRoleChange={(r) => setUserRole(r)}
               onSuccess={(m) => showToast(m, "success")}
               onError={(m) => showToast(m, "error")}
             />

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Eye, EyeOff, Landmark, Lock, LogIn, ShieldCheck } from "lucide-react";
 
 interface LoginScreenProps {
-  onSuccess: () => void;
+  onSuccess: (role: "admin" | "bendahara") => void;
 }
 
 export default function LoginScreen({ onSuccess }: LoginScreenProps) {
@@ -33,7 +33,7 @@ export default function LoginScreen({ onSuccess }: LoginScreenProps) {
         setError(json.message || "Password salah.");
         return;
       }
-      onSuccess();
+      onSuccess(json.role || "admin");
     } catch {
       setError("Gagal menghubungi server. Silakan coba lagi.");
     } finally {
@@ -60,7 +60,7 @@ export default function LoginScreen({ onSuccess }: LoginScreenProps) {
             Sertifikat Desa Batetangnga
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Masukkan password admin untuk mengakses data pertanahan
+            Masukkan password Admin atau akun khusus Bendahara
           </p>
         </div>
 

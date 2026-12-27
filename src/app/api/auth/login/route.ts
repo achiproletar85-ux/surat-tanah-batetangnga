@@ -1,25 +1,36 @@
 import { NextResponse } from "next/server";
 import {
   SESSION_COOKIE_NAME,
+  authenticatePassword,
   createSessionToken,
-  getAdminPassword,
 } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const password = String(body?.password || "");
-    const expected = getAdminPassword();
+    const requiredRole = body?.requiredRole as string | undefined;
 
-    if (!password || password !== expected) {
+    const role = authenticatePassword(password);
+    if (!role) {
       return NextResponse.json(
         { success: false, message: "Password salah. Silakan coba lagi." },
         { status: 401 }
       );
     }
 
-    const token = createSessionToken();
-    const res = NextResponse.json({ success: true });
+    if (requiredRole === "bendahara" && role !== "bendahara") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Password ini bukan akun khusus Bendahara.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const token = createSessionToken(role);
+    const res = NextResponse.json({ success: true, role });
     res.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
