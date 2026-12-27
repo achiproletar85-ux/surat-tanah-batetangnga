@@ -40,22 +40,34 @@ export async function fetchAdminData(filters: FetchFilter = {}): Promise<Pendaft
   if (!isSupabaseConfigured()) return [];
   const sb = getSupabaseClient();
 
-  let query = sb
-    .from("pendaftaran")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const pageSize = 1000;
+  let from = 0;
+  let allRows: PendaftaranRow[] = [];
 
-  if (filters.type && filters.type !== "all") {
-    query = query.eq("layanan", filters.type.toUpperCase());
+  while (true) {
+    let query = sb
+      .from("pendaftaran")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (filters.type && filters.type !== "all") {
+      query = query.eq("layanan", filters.type.toUpperCase());
+    }
+    if (filters.status && filters.status !== "all") {
+      query = query.eq("status_berkas", filters.status.toUpperCase());
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+
+    const batch = (data || []) as PendaftaranRow[];
+    allRows = allRows.concat(batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
   }
-  if (filters.status && filters.status !== "all") {
-    query = query.eq("status_berkas", filters.status.toUpperCase());
-  }
 
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-
-  let rows = (data || []) as PendaftaranRow[];
+  let rows = allRows;
 
   if (filters.dusun && filters.dusun !== "all") {
     rows = rows.filter((r) => (r.data_raw?.dusun || "") === filters.dusun);
@@ -424,24 +436,58 @@ export async function fetchKeuanganPtsl(): Promise<{
 }> {
   if (!isSupabaseConfigured()) return { rows: [], tableMissing: false };
   const sb = getSupabaseClient();
-  const { data, error } = await sb
-    .from("keuangan_ptsl")
-    .select("*")
-    .order("tanggal", { ascending: false });
+  const pageSize = 1000;
+  let from = 0;
+  let allRows: KeuanganPtslRow[] = [];
 
-  if (error) {
-    if (
-      error.message.includes("does not exist") ||
-      error.message.includes("keuangan_ptsl")
-    ) {
-      return { rows: [], tableMissing: true };
+  while (true) {
+    const { data, error } = await sb
+      .from("keuangan_ptsl")
+      .select("*")
+      .order("tanggal", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      if (
+        error.message.includes("does not exist") ||
+        error.message.includes("keuangan_ptsl")
+      ) {
+        return { rows: [], tableMissing: true };
+      }
+      throw new Error(error.message);
     }
-    throw new Error(error.message);
+
+    const batch = (data || []) as KeuanganPtslRow[];
+    allRows = allRows.concat(batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
   }
-  return { rows: (data || []) as KeuanganPtslRow[], tableMissing: false };
+
+  return { rows: allRows, tableMissing: false };
 }
 
 export async function uploadBuktiKeuangan(file: File, trxId: string): Promise<string> {
+  // 1. Prioritaskan Google Drive agar tidak membebani egress Storage Supabase
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("regId", trxId);
+    fd.append("jenisUpload", "BUKTI_KEUANGAN");
+    fd.append("skipDbInsert", "true");
+
+    const res = await fetch("/api/upload-drive", {
+      method: "POST",
+      body: fd,
+    });
+    const json = await res.json();
+    if (json?.success && json?.fileUrl) {
+      return String(json.fileUrl);
+    }
+  } catch {
+    // fallback ke Supabase Storage di bawah
+  }
+
+  // 2. Fallback ke Supabase Storage jika Google Drive belum diset/gagal
   const sb = getSupabaseClient();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const path = `keuangan/${trxId}_${safeName}`;

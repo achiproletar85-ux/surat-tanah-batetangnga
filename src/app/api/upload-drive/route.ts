@@ -1,6 +1,8 @@
 import crypto from "crypto";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 
 function getServiceAccountCreds(): {
   client_email: string;
@@ -80,6 +82,16 @@ async function getGoogleAccessToken(
 
 export async function POST(req: Request) {
   try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const { valid } = verifySessionToken(token);
+    if (!valid) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized: silakan login terlebih dahulu." },
+        { status: 401 }
+      );
+    }
+
     const gasUrl = (process.env.GOOGLE_APPS_SCRIPT_UPLOAD_URL || "").trim();
     const creds = getServiceAccountCreds();
 
@@ -98,6 +110,7 @@ export async function POST(req: Request) {
     const file = formData.get("file") as File | null;
     const regId = String(formData.get("regId") || "").trim();
     const jenisUpload = String(formData.get("jenisUpload") || "DOKUMEN").trim();
+    const skipDbInsert = String(formData.get("skipDbInsert") || "") === "true";
 
     if (!file || !regId) {
       return NextResponse.json(
@@ -192,6 +205,16 @@ export async function POST(req: Request) {
         `https://drive.google.com/file/d/${uploaded.id}/view`;
     }
 
+    if (skipDbInsert) {
+      return NextResponse.json({
+        success: true,
+        target: gasUrl ? "google_drive_gas" : "google_drive",
+        fileUrl,
+        fileId: driveFileId,
+        fileName,
+      });
+    }
+
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
     const supabaseKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -213,13 +236,6 @@ export async function POST(req: Request) {
       .single();
 
     if (dbErr) throw new Error(dbErr.message);
-
-    await sb.from("log_aktivitas").insert({
-      aksi: "UPLOAD GOOGLE DRIVE",
-      id_registrasi: regId,
-      detail: `${fileName} -> Google Drive`,
-      admin: "ADMIN",
-    });
 
     return NextResponse.json({
       success: true,

@@ -15,7 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { DashboardStats, PendaftaranRow } from "@/types/pendaftaran";
-import { deleteData, fetchAdminData, getStatistics } from "@/lib/api";
+import { deleteData, fetchAdminData, getDetailData, getStatistics } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import LoginScreen from "@/components/LoginScreen";
 import DashboardTab from "@/components/DashboardTab";
@@ -63,6 +63,9 @@ export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [userRole, setUserRole] = useState<"admin" | "bendahara">("admin");
   const [activeTab, setActiveTab] = useState<TabType>("dashboard");
+  const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({
+    dashboard: true,
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
   const [data, setData] = useState<PendaftaranRow[]>([]);
@@ -121,10 +124,20 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (authenticated) {
-      loadAll();
-    }
-  }, [authenticated, loadAll]);
+    setVisitedTabs((prev) =>
+      prev[activeTab] ? prev : { ...prev, [activeTab]: true }
+    );
+  }, [activeTab]);
+
+  const refreshSingleRow = useCallback(async (id: string) => {
+    const updated = await getDetailData(id);
+    if (!updated) return;
+    setData((prev) => {
+      const next = prev.map((r) => (r.id === id ? updated : r));
+      getStatistics(next).then(setStats);
+      return next;
+    });
+  }, []);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -155,12 +168,22 @@ export default function AdminPage() {
     );
   }
 
+  useEffect(() => {
+    if (authenticated) {
+      loadAll();
+    }
+  }, [authenticated, loadAll]);
+
   async function handleDelete(id: string) {
     if (!confirm(`Yakin ingin menghapus data ${id}?`)) return;
     try {
       await deleteData(id);
       showToast(`Data ${id} berhasil dihapus`);
-      loadAll();
+      setData((prev) => {
+        const next = prev.filter((r) => r.id !== id);
+        getStatistics(next).then(setStats);
+        return next;
+      });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Gagal menghapus data",
@@ -454,22 +477,26 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab === "keuangan" && (
-            <KeuanganPtslTab
-              pendaftaranList={data}
-              userRole={userRole}
-              onRoleChange={(r) => setUserRole(r)}
-              onSuccess={(m) => showToast(m, "success")}
-              onError={(m) => showToast(m, "error")}
-            />
+          {visitedTabs.keuangan && (
+            <div className={activeTab === "keuangan" ? "block" : "hidden"}>
+              <KeuanganPtslTab
+                pendaftaranList={data}
+                userRole={userRole}
+                onRoleChange={(r) => setUserRole(r)}
+                onSuccess={(m) => showToast(m, "success")}
+                onError={(m) => showToast(m, "error")}
+              />
+            </div>
           )}
 
-          {activeTab === "files" && (
-            <FilesTab
-              pendaftaranList={data}
-              onSuccess={(m) => showToast(m, "success")}
-              onError={(m) => showToast(m, "error")}
-            />
+          {visitedTabs.files && (
+            <div className={activeTab === "files" ? "block" : "hidden"}>
+              <FilesTab
+                pendaftaranList={data}
+                onSuccess={(m) => showToast(m, "success")}
+                onError={(m) => showToast(m, "error")}
+              />
+            </div>
           )}
         </main>
       </div>
@@ -480,7 +507,7 @@ export default function AdminPage() {
         onClose={() => setStatusRow(null)}
         onSaved={(m) => {
           showToast(m);
-          loadAll();
+          if (statusRow?.id) refreshSingleRow(statusRow.id);
         }}
         onError={(m) => showToast(m, "error")}
       />
@@ -491,7 +518,7 @@ export default function AdminPage() {
         onClose={() => setEditId(null)}
         onSaved={(m) => {
           showToast(m);
-          loadAll();
+          if (editId) refreshSingleRow(editId);
         }}
         onError={(m) => showToast(m, "error")}
       />

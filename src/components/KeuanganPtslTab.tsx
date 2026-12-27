@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Wallet,
   ArrowDownCircle,
@@ -85,6 +85,9 @@ export default function KeuanganPtslTab({
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -92,11 +95,13 @@ export default function KeuanganPtslTab({
       setRows(res.rows);
       setTableMissing(res.tableMissing);
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Gagal memuat data keuangan");
+      onErrorRef.current(
+        e instanceof Error ? e.message : "Gagal memuat data keuangan"
+      );
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, []);
 
   useEffect(() => {
     loadData();
