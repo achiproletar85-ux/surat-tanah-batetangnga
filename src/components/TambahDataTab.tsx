@@ -2,6 +2,23 @@
 
 import React, { useState } from "react";
 import {
+  Gift,
+  Handshake,
+  Users,
+  Search,
+  RefreshCw,
+  Copy,
+  FileText,
+  User,
+  MapPin,
+  Compass,
+  UploadCloud,
+  Save,
+  RotateCcw,
+  CheckCircle2,
+  X,
+} from "lucide-react";
+import {
   DUSUN_LIST,
   DataRaw,
   JENIS_TANAH_LIST,
@@ -21,6 +38,12 @@ interface TambahDataTabProps {
   onError: (msg: string) => void;
   onSaved: () => void;
 }
+
+const inputCls =
+  "w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs bg-slate-50 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 outline-none transition";
+
+const labelCls =
+  "block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1";
 
 export default function TambahDataTab({
   onSuccess,
@@ -52,7 +75,6 @@ export default function TambahDataTab({
     const namaPemohon = src.nama_lengkap || fallbackName || "";
     const alamatPemohon = src.alamat || "";
 
-    // Ambil nama & alamat pihak pertama dari layanan mana pun sebelumnya
     const existingPihak1Nama =
       src.pemberi_nama || src.penjual_nama || src.almarhum_nama || "";
     const existingPihak1Tempat =
@@ -64,7 +86,6 @@ export default function TambahDataTab({
     const existingPihak1Alamat =
       src.pemberi_alamat || src.penjual_alamat || "";
 
-    // Ambil nama & alamat pihak kedua dari layanan mana pun sebelumnya
     const existingPihak2Nama =
       src.penerima_nama || src.pembeli_nama || namaPemohon;
     const existingPihak2Tempat =
@@ -119,13 +140,21 @@ export default function TambahDataTab({
   function handleSelectLayanan(l: LayananType) {
     setLayanan(l);
     if (targetRecord) {
-      // Sedang dalam mode ubah layanan: pertahankan data yang sudah ditarik & petakan ke layanan baru
       setFormData((prev) => mapPartyFieldsForService(prev, l, targetRecord.nama));
     } else if (!layanan) {
       setFormData({ status_bayar: "LUNAS", jumlah_anak: "0" });
       setAutoFill(false);
       setFilesMap({});
     }
+  }
+
+  function handleResetForm() {
+    setTargetRecord(null);
+    setFormData({ status_bayar: "LUNAS", jumlah_anak: "0" });
+    setAutoFill(false);
+    setFilesMap({});
+    setSearchKeyword("");
+    setSearchResults([]);
   }
 
   function handleAutoFillToggle(checked: boolean) {
@@ -160,6 +189,9 @@ export default function TambahDataTab({
     try {
       const res = await cariPemohonByNama(searchKeyword);
       setSearchResults(res);
+      if (res.length === 0) {
+        onError("Tidak ditemukan data yang cocok.");
+      }
     } finally {
       setSearching(false);
     }
@@ -275,11 +307,7 @@ export default function TambahDataTab({
       }
 
       setLayanan("");
-      setTargetRecord(null);
-      setSearchResults([]);
-      setSearchKeyword("");
-      setFormData({ status_bayar: "LUNAS", jumlah_anak: "0" });
-      setFilesMap({});
+      handleResetForm();
       onSaved();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Gagal menyimpan data");
@@ -288,133 +316,215 @@ export default function TambahDataTab({
     }
   }
 
-  const jmlAnak = Math.min(20, Math.max(0, parseInt(formData.jumlah_anak || "0", 10) || 0));
+  const jmlAnak = Math.min(
+    20,
+    Math.max(0, parseInt(formData.jumlah_anak || "0", 10) || 0)
+  );
+
+  const serviceCards: {
+    id: LayananType;
+    title: string;
+    desc: string;
+    icon: React.ReactNode;
+    activeRing: string;
+    iconBg: string;
+  }[] = [
+    {
+      id: "HIBAH",
+      title: "Hibah Tanah",
+      desc: "Pemberian hak tanah antar pihak",
+      icon: <Gift className="w-5 h-5 text-rose-600" />,
+      activeRing: "border-rose-500 bg-rose-50/70 ring-2 ring-rose-500/20",
+      iconBg: "bg-rose-100",
+    },
+    {
+      id: "JUALBELI",
+      title: "Jual Beli / Pengoperan",
+      desc: "Pengalihan hak dengan transaksi",
+      icon: <Handshake className="w-5 h-5 text-orange-600" />,
+      activeRing: "border-orange-500 bg-orange-50/70 ring-2 ring-orange-500/20",
+      iconBg: "bg-orange-100",
+    },
+    {
+      id: "AHLIWARIS",
+      title: "Ahli Waris",
+      desc: "Pembagian tanah warisan keluarga",
+      icon: <Users className="w-5 h-5 text-amber-600" />,
+      activeRing: "border-amber-500 bg-amber-50/70 ring-2 ring-amber-500/20",
+      iconBg: "bg-amber-100",
+    },
+  ];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 max-w-4xl">
-      {/* Pilih Layanan */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">
-          🎯 Pilih Jenis Layanan
-        </h4>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {(
-            [
-              ["HIBAH", "🎁 Hibah"],
-              ["JUALBELI", "🤝 Jual Beli"],
-              ["AHLIWARIS", "👨‍👩‍👧 Ahli Waris"],
-            ] as const
-          ).map(([val, label]) => (
+    <form onSubmit={handleSubmit} className="space-y-5 max-w-5xl">
+      {/* 1. Pilih Jenis Layanan (Kartu Pilihan Modern) */}
+      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h4 className="text-sm font-extrabold text-slate-900">
+              1. Pilih Jenis Layanan Surat
+            </h4>
+            <p className="text-[11px] text-slate-500">
+              Pilih jenis layanan baru atau tujuan pindah layanan
+            </p>
+          </div>
+          {layanan && (
             <button
-              key={val}
               type="button"
-              onClick={() => handleSelectLayanan(val)}
-              className={`p-3 rounded-xl border-2 text-xs font-bold transition ${
-                layanan === val
-                  ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300"
-              }`}
+              onClick={handleResetForm}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
             >
-              {label}
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Form
             </button>
-          ))}
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {serviceCards.map((c) => {
+            const active = layanan === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => handleSelectLayanan(c.id)}
+                className={`relative p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-3 ${
+                  active
+                    ? c.activeRing
+                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
+                }`}
+              >
+                <div className={`p-2.5 rounded-xl shrink-0 ${c.iconBg}`}>
+                  {c.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-extrabold text-slate-900">
+                    {c.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    {c.desc}
+                  </div>
+                </div>
+                {active && (
+                  <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {layanan && (
         <>
-          {/* Banner Mode Ubah Layanan (ID Tetap) */}
+          {/* Banner Mode Pindah Layanan (ID Tetap) */}
           {targetRecord && (
-            <div className="bg-indigo-50 border-2 border-indigo-400 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-indigo-950">
-                <div className="font-extrabold">
-                  🔄 Mode Pindah Layanan — Kode ID Tetap:{" "}
-                  <span className="font-mono text-indigo-700">
+            <div className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-md flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs">
+                <div className="font-extrabold text-sm flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4" />
+                  Mode Pindah Layanan — Kode ID Tetap:{" "}
+                  <span className="font-mono bg-white/20 px-2 py-0.5 rounded-lg">
                     {targetRecord.id}
                   </span>
                 </div>
-                <div className="text-[11px] text-indigo-700 mt-0.5">
-                  Layanan sebelumnya: <strong>{targetRecord.layanan}</strong> →
+                <div className="text-[11px] text-indigo-100 mt-1">
+                  Layanan awal: <strong>{targetRecord.layanan}</strong> →
                   Diubah ke: <strong>{layanan}</strong> (data tanah, batas,
-                  saksi, dan file lampiran tetap terjaga).
+                  saksi, dan file lampiran lama tetap aman).
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setTargetRecord(null)}
-                className="px-3 py-1.5 rounded-lg bg-white border border-indigo-300 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition"
               >
-                ✕ Batal (Buat ID Baru)
+                <X className="w-3.5 h-3.5" /> Batal (Buat ID Baru)
               </button>
             </div>
           )}
 
-          {/* Cari Pemohon Sebelumnya / Tarik Data untuk Pindah Layanan */}
-          <div className="bg-amber-50 rounded-xl p-5 border-2 border-amber-300">
-            <h4 className="text-xs font-bold text-amber-800 mb-1">
-              ⚡ Tarik Data Sebelumnya (Cari Nama atau ID Registrasi)
-            </h4>
-            <p className="text-[11px] text-amber-700 mb-3">
-              Cari berdasarkan <strong>Nama</strong> atau{" "}
-              <strong>ID (mis. REG-996629)</strong>. Anda bisa menyalin data
-              untuk ID baru, atau <strong>mengubah jenis layanan (mis. Ahli Waris → Jual Beli / Hibah) dengan Kode ID tetap sama</strong>.
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleCariPemohon();
-                  }
-                }}
-                placeholder="🔍 Ketik nama pemohon atau ID (REG-...)..."
-                className="flex-1 px-3 py-2 border-2 border-amber-400 rounded-lg text-xs bg-white"
-              />
+          {/* 2. Tarik Data Sebelumnya */}
+          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+            <div className="flex items-start gap-3 mb-3">
+              <div className="p-2 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+                <Search className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-xs font-extrabold text-slate-900">
+                  Tarik Data Sebelumnya (Opsional)
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Cari berdasarkan <strong>Nama</strong> atau{" "}
+                  <strong>ID (REG-...)</strong> untuk menyalin pemohon atau{" "}
+                  <strong>mengubah layanan dengan ID tetap</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchKeyword}
+                  onChange={(e) => setSearchKeyword(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCariPemohon();
+                    }
+                  }}
+                  placeholder="Ketik nama pemohon atau ID (contoh: REG-996629)..."
+                  className="w-full pl-10 pr-3.5 py-2.5 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none transition"
+                />
+              </div>
               <button
                 type="button"
                 onClick={handleCariPemohon}
-                className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
+                disabled={searching}
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition shrink-0"
               >
-                {searching ? "⏳..." : "🔍 CARI"}
+                <Search className="w-3.5 h-3.5" />
+                <span>{searching ? "Mencari..." : "Cari Data"}</span>
               </button>
             </div>
+
             {searchResults.length > 0 && (
-              <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
+              <div className="mt-3 space-y-2 max-h-64 overflow-y-auto pr-1">
                 {searchResults.map((item) => (
                   <div
                     key={item.id}
-                    className="p-3 bg-white border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs"
                   >
                     <div>
-                      <div className="font-bold text-slate-800">
-                        👤 {item.nama}{" "}
-                        <span className="ml-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px]">
+                      <div className="font-bold text-slate-900 flex items-center gap-2">
+                        <span>{item.nama}</span>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[10px] font-bold">
                           {item.layanan}
                         </span>
                       </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        🆔 <span className="font-mono font-bold">{item.id}</span> • 📱{" "}
-                        {item.hp || "-"} • 🌱 {item.data_raw?.jenis_tanah || "-"} • 📍{" "}
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        <span className="font-mono font-bold text-indigo-600">
+                          {item.id}
+                        </span>{" "}
+                        • 📱 {item.hp || "-"} • 🌱{" "}
+                        {item.data_raw?.jenis_tanah || "-"} • 📍{" "}
                         {item.data_raw?.dusun || "-"}
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                    <div className="flex flex-wrap gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleIsiDariPemohon(item)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition"
                       >
-                        Salin Pemohon (ID Baru)
+                        <Copy className="w-3 h-3" /> Salin Pemohon (ID Baru)
                       </button>
                       <button
                         type="button"
                         onClick={() => handleTarikUntukUbahLayanan(item)}
-                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition"
                       >
-                        🔄 Tarik & Ubah Layanan (ID Tetap)
+                        <RefreshCw className="w-3 h-3" /> Tarik & Ubah Layanan (ID Tetap)
                       </button>
                     </div>
                   </div>
@@ -423,349 +533,411 @@ export default function TambahDataTab({
             )}
           </div>
 
-          {/* Nomor Surat */}
-          <div className="bg-violet-50 rounded-xl p-5 border-l-4 border-violet-500">
-            <h4 className="text-xs font-bold text-violet-700 mb-2">
-              📄 Nomor Surat (Opsional)
-            </h4>
-            <input
-              type="text"
-              value={formData._nomorSuratTercetak || ""}
-              onChange={(e) => updateField("_nomorSuratTercetak", e.target.value)}
-              placeholder="Contoh: 145-228/Des.Bat/560/04/2026"
-              className="w-full px-3 py-2 border-2 border-violet-400 rounded-lg text-xs font-mono font-semibold bg-white"
-            />
-          </div>
+          {/* 3. Nomor Surat & Data Diri Pemohon */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <span className="p-1.5 rounded-lg bg-violet-100 text-violet-700">
+                  <FileText className="w-4 h-4" />
+                </span>
+                <h4 className="text-xs font-extrabold text-slate-800">
+                  Nomor Surat Tercetak
+                </h4>
+              </div>
+              <div>
+                <label className={labelCls}>Nomor Surat (Opsional)</label>
+                <input
+                  type="text"
+                  value={formData._nomorSuratTercetak || ""}
+                  onChange={(e) =>
+                    updateField("_nomorSuratTercetak", e.target.value)
+                  }
+                  placeholder="145-228/Des.Bat/560/04/2026"
+                  className={`${inputCls} font-mono font-semibold`}
+                />
+                <p className="text-[10px] text-slate-400 mt-1.5">
+                  Kosongkan jika belum ada nomor surat resmi.
+                </p>
+              </div>
+            </div>
 
-          {/* Data Diri Pemohon */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3">
-            <h4 className="text-xs font-bold text-slate-800 border-b pb-2">
-              📋 Data Diri Pemohon
-            </h4>
-            {layanan !== "AHLIWARIS" && (
-              <label className="flex items-center gap-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoFill}
-                  onChange={(e) => handleAutoFillToggle(e.target.checked)}
-                />
-                Data Pemohon = Penerima / Pembeli (centang untuk isi otomatis)
-              </label>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  Nama Lengkap *
-                </label>
-                <input
-                  type="text"
-                  required={layanan !== "AHLIWARIS"}
-                  value={formData.nama_lengkap || ""}
-                  onChange={(e) => updateField("nama_lengkap", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
+            <div className="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="p-1.5 rounded-lg bg-indigo-100 text-indigo-700">
+                    <User className="w-4 h-4" />
+                  </span>
+                  <h4 className="text-xs font-extrabold text-slate-800">
+                    Data Diri Pemohon
+                  </h4>
+                </div>
+                {layanan !== "AHLIWARIS" && (
+                  <label className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoFill}
+                      onChange={(e) => handleAutoFillToggle(e.target.checked)}
+                    />
+                    Pemohon = {layanan === "HIBAH" ? "Penerima" : "Pembeli"}
+                  </label>
+                )}
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  NIK
-                </label>
-                <input
-                  type="text"
-                  maxLength={16}
-                  value={formData.nik || ""}
-                  onChange={(e) => updateField("nik", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  No HP *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  placeholder="08xxxxxxxxxx"
-                  value={formData.no_hp || ""}
-                  onChange={(e) => updateField("no_hp", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  Alamat Pemohon
-                </label>
-                <input
-                  type="text"
-                  value={formData.alamat || ""}
-                  onChange={(e) => updateField("alamat", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Nama Lengkap *</label>
+                  <input
+                    type="text"
+                    required={layanan !== "AHLIWARIS"}
+                    value={formData.nama_lengkap || ""}
+                    onChange={(e) => updateField("nama_lengkap", e.target.value)}
+                    placeholder="Nama lengkap sesuai KTP"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>NIK (16 Digit)</label>
+                  <input
+                    type="text"
+                    maxLength={16}
+                    value={formData.nik || ""}
+                    onChange={(e) => updateField("nik", e.target.value)}
+                    placeholder="7604xxxxxxxxxxxx"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Nomor HP / WhatsApp *</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="08xxxxxxxxxx"
+                    value={formData.no_hp || ""}
+                    onChange={(e) => updateField("no_hp", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Alamat Pemohon</label>
+                  <input
+                    type="text"
+                    value={formData.alamat || ""}
+                    onChange={(e) => updateField("alamat", e.target.value)}
+                    placeholder="Dusun / Desa pemohon"
+                    className={inputCls}
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          {/* HIBAH */}
+          {/* 4. Pihak Spesifik Layanan */}
           {layanan === "HIBAH" && (
-            <>
-              <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold text-rose-600 border-b pb-2">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white rounded-2xl p-5 border border-rose-200/80 shadow-sm space-y-3">
+                <h4 className="text-xs font-extrabold text-rose-700 border-b border-rose-100 pb-2">
                   A. Pemberi Hibah (Pihak Pertama)
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelCls}>Nama Lengkap</label>
+                    <input
+                      value={formData.pemberi_nama || ""}
+                      onChange={(e) => updateField("pemberi_nama", e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Tempat Lahir</label>
+                    <input
+                      value={formData.pemberi_tempat_lahir || ""}
+                      onChange={(e) =>
+                        updateField("pemberi_tempat_lahir", e.target.value)
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Tanggal Lahir</label>
+                    <input
+                      type="date"
+                      value={formData.pemberi_tanggal_lahir || ""}
+                      onChange={(e) =>
+                        updateField("pemberi_tanggal_lahir", e.target.value)
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Pekerjaan</label>
+                    <input
+                      value={formData.pemberi_pekerjaan || ""}
+                      onChange={(e) =>
+                        updateField("pemberi_pekerjaan", e.target.value)
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Alamat Pemberi Hibah</label>
                   <input
-                    placeholder="Nama Lengkap"
-                    value={formData.pemberi_nama || ""}
-                    onChange={(e) => updateField("pemberi_nama", e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Tempat Lahir"
-                    value={formData.pemberi_tempat_lahir || ""}
-                    onChange={(e) =>
-                      updateField("pemberi_tempat_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    type="date"
-                    value={formData.pemberi_tanggal_lahir || ""}
-                    onChange={(e) =>
-                      updateField("pemberi_tanggal_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Pekerjaan"
-                    value={formData.pemberi_pekerjaan || ""}
-                    onChange={(e) =>
-                      updateField("pemberi_pekerjaan", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                    value={formData.pemberi_alamat || ""}
+                    onChange={(e) => updateField("pemberi_alamat", e.target.value)}
+                    className={inputCls}
                   />
                 </div>
-                <textarea
-                  rows={2}
-                  placeholder="Alamat Pemberi Hibah"
-                  value={formData.pemberi_alamat || ""}
-                  onChange={(e) => updateField("pemberi_alamat", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
               </div>
 
-              <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold text-sky-600 border-b pb-2">
+              <div className="bg-white rounded-2xl p-5 border border-sky-200/80 shadow-sm space-y-3">
+                <h4 className="text-xs font-extrabold text-sky-700 border-b border-sky-100 pb-2">
                   B. Penerima Hibah (Pihak Kedua)
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelCls}>Nama Lengkap</label>
+                    <input
+                      value={formData.penerima_nama || ""}
+                      onChange={(e) => updateField("penerima_nama", e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Tempat Lahir</label>
+                    <input
+                      value={formData.penerima_tempat_lahir || ""}
+                      onChange={(e) =>
+                        updateField("penerima_tempat_lahir", e.target.value)
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Tanggal Lahir</label>
+                    <input
+                      type="date"
+                      value={formData.penerima_tanggal_lahir || ""}
+                      onChange={(e) =>
+                        updateField("penerima_tanggal_lahir", e.target.value)
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Pekerjaan</label>
+                    <input
+                      value={formData.penerima_pekerjaan || ""}
+                      onChange={(e) =>
+                        updateField("penerima_pekerjaan", e.target.value)
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Alamat Penerima Hibah</label>
                   <input
-                    placeholder="Nama Lengkap"
-                    value={formData.penerima_nama || ""}
-                    onChange={(e) => updateField("penerima_nama", e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Tempat Lahir"
-                    value={formData.penerima_tempat_lahir || ""}
+                    value={formData.penerima_alamat || ""}
                     onChange={(e) =>
-                      updateField("penerima_tempat_lahir", e.target.value)
+                      updateField("penerima_alamat", e.target.value)
                     }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    type="date"
-                    value={formData.penerima_tanggal_lahir || ""}
-                    onChange={(e) =>
-                      updateField("penerima_tanggal_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Pekerjaan"
-                    value={formData.penerima_pekerjaan || ""}
-                    onChange={(e) =>
-                      updateField("penerima_pekerjaan", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                    className={inputCls}
                   />
                 </div>
-                <textarea
-                  rows={2}
-                  placeholder="Alamat Penerima Hibah"
-                  value={formData.penerima_alamat || ""}
-                  onChange={(e) => updateField("penerima_alamat", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
               </div>
-            </>
+            </div>
           )}
 
-          {/* JUAL BELI */}
           {layanan === "JUALBELI" && (
-            <>
-              <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
-                <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                  Status Pembayaran
-                </label>
-                <select
-                  value={formData.status_bayar || "LUNAS"}
-                  onChange={(e) => updateField("status_bayar", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white"
-                >
-                  <option value="LUNAS">✅ LUNAS</option>
-                  <option value="BELUM LUNAS">⚠️ BELUM LUNAS</option>
-                </select>
-              </div>
-
-              <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold text-orange-600 border-b pb-2">
-                  A. Penjual (Pihak Pertama)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    placeholder="Nama Lengkap"
-                    value={formData.penjual_nama || ""}
-                    onChange={(e) => updateField("penjual_nama", e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Tempat Lahir"
-                    value={formData.penjual_tempat_lahir || ""}
-                    onChange={(e) =>
-                      updateField("penjual_tempat_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    type="date"
-                    value={formData.penjual_tanggal_lahir || ""}
-                    onChange={(e) =>
-                      updateField("penjual_tanggal_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Pekerjaan"
-                    value={formData.penjual_pekerjaan || ""}
-                    onChange={(e) =>
-                      updateField("penjual_pekerjaan", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-white rounded-2xl p-5 border border-orange-200/80 shadow-sm space-y-3">
+                  <h4 className="text-xs font-extrabold text-orange-700 border-b border-orange-100 pb-2">
+                    A. Penjual (Pihak Pertama)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Nama Lengkap</label>
+                      <input
+                        value={formData.penjual_nama || ""}
+                        onChange={(e) => updateField("penjual_nama", e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Tempat Lahir</label>
+                      <input
+                        value={formData.penjual_tempat_lahir || ""}
+                        onChange={(e) =>
+                          updateField("penjual_tempat_lahir", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Tanggal Lahir</label>
+                      <input
+                        type="date"
+                        value={formData.penjual_tanggal_lahir || ""}
+                        onChange={(e) =>
+                          updateField("penjual_tanggal_lahir", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Pekerjaan</label>
+                      <input
+                        value={formData.penjual_pekerjaan || ""}
+                        onChange={(e) =>
+                          updateField("penjual_pekerjaan", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Alamat Penjual</label>
+                    <input
+                      value={formData.penjual_alamat || ""}
+                      onChange={(e) => updateField("penjual_alamat", e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
-                <textarea
-                  rows={2}
-                  placeholder="Alamat Penjual"
-                  value={formData.penjual_alamat || ""}
-                  onChange={(e) => updateField("penjual_alamat", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
 
-              <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold text-emerald-600 border-b pb-2">
-                  B. Pembeli (Pihak Kedua)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    placeholder="Nama Lengkap"
-                    value={formData.pembeli_nama || ""}
-                    onChange={(e) => updateField("pembeli_nama", e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Tempat Lahir"
-                    value={formData.pembeli_tempat_lahir || ""}
-                    onChange={(e) =>
-                      updateField("pembeli_tempat_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    type="date"
-                    value={formData.pembeli_tanggal_lahir || ""}
-                    onChange={(e) =>
-                      updateField("pembeli_tanggal_lahir", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Pekerjaan"
-                    value={formData.pembeli_pekerjaan || ""}
-                    onChange={(e) =>
-                      updateField("pembeli_pekerjaan", e.target.value)
-                    }
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                </div>
-                <textarea
-                  rows={2}
-                  placeholder="Alamat Pembeli"
-                  value={formData.pembeli_alamat || ""}
-                  onChange={(e) => updateField("pembeli_alamat", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
-
-              <div className="bg-violet-50 rounded-xl p-5 border-l-4 border-violet-500 space-y-3">
-                <h4 className="text-xs font-bold text-violet-700">
-                  C. Harga Transaksi
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    placeholder="Harga Pembelian (Rp)"
-                    value={formData.harga_pembelian || ""}
-                    onChange={(e) => {
-                      const formatted = formatRupiahInput(e.target.value);
-                      const num = parseInt(e.target.value.replace(/\D/g, ""), 10);
-                      setFormData((p) => ({
-                        ...p,
-                        harga_pembelian: formatted,
-                        harga_terbilang:
-                          num && !isNaN(num) ? `${terbilang(num)} Rupiah` : "",
-                      }));
-                    }}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white"
-                  />
-                  <input
-                    readOnly
-                    placeholder="Terbilang otomatis"
-                    value={formData.harga_terbilang || ""}
-                    className="px-3 py-2 border border-emerald-200 rounded-lg text-xs bg-emerald-50 font-semibold"
-                  />
+                <div className="bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-sm space-y-3">
+                  <h4 className="text-xs font-extrabold text-emerald-700 border-b border-emerald-100 pb-2">
+                    B. Pembeli (Pihak Kedua)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Nama Lengkap</label>
+                      <input
+                        value={formData.pembeli_nama || ""}
+                        onChange={(e) => updateField("pembeli_nama", e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Tempat Lahir</label>
+                      <input
+                        value={formData.pembeli_tempat_lahir || ""}
+                        onChange={(e) =>
+                          updateField("pembeli_tempat_lahir", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Tanggal Lahir</label>
+                      <input
+                        type="date"
+                        value={formData.pembeli_tanggal_lahir || ""}
+                        onChange={(e) =>
+                          updateField("pembeli_tanggal_lahir", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Pekerjaan</label>
+                      <input
+                        value={formData.pembeli_pekerjaan || ""}
+                        onChange={(e) =>
+                          updateField("pembeli_pekerjaan", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Alamat Pembeli</label>
+                    <input
+                      value={formData.pembeli_alamat || ""}
+                      onChange={(e) => updateField("pembeli_alamat", e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
               </div>
-            </>
+
+              <div className="bg-white rounded-2xl p-5 border border-violet-200/80 shadow-sm">
+                <h4 className="text-xs font-extrabold text-violet-700 border-b border-violet-100 pb-2 mb-3">
+                  C. Harga & Status Pembayaran
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className={labelCls}>Harga Pembelian (Rp)</label>
+                    <input
+                      placeholder="Contoh: 50.000.000"
+                      value={formData.harga_pembelian || ""}
+                      onChange={(e) => {
+                        const formatted = formatRupiahInput(e.target.value);
+                        const num = parseInt(
+                          e.target.value.replace(/\D/g, ""),
+                          10
+                        );
+                        setFormData((p) => ({
+                          ...p,
+                          harga_pembelian: formatted,
+                          harga_terbilang:
+                            num && !isNaN(num) ? `${terbilang(num)} Rupiah` : "",
+                        }));
+                      }}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Terbilang Otomatis</label>
+                    <input
+                      readOnly
+                      placeholder="Terisi otomatis"
+                      value={formData.harga_terbilang || ""}
+                      className="w-full px-3.5 py-2.5 border border-emerald-200 rounded-xl text-xs bg-emerald-50 font-semibold text-emerald-800"
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Status Pembayaran</label>
+                    <select
+                      value={formData.status_bayar || "LUNAS"}
+                      onChange={(e) => updateField("status_bayar", e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="LUNAS">✅ LUNAS</option>
+                      <option value="BELUM LUNAS">⚠️ BELUM LUNAS</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
 
-          {/* AHLI WARIS */}
           {layanan === "AHLIWARIS" && (
-            <>
-              <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold text-slate-800 border-b pb-2">
-                  Data Almarhum (Pihak Pertama)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="bg-white rounded-2xl p-5 border border-amber-200/80 shadow-sm space-y-4">
+              <h4 className="text-xs font-extrabold text-amber-800 border-b border-amber-100 pb-2">
+                Data Almarhum & Daftar Ahli Waris
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className={labelCls}>Nama Almarhum *</label>
                   <input
-                    placeholder="Nama Almarhum *"
                     required
                     value={formData.almarhum_nama || ""}
                     onChange={(e) => updateField("almarhum_nama", e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    placeholder="Nama Suami / Istri"
-                    value={formData.pasangan_nama || ""}
-                    onChange={(e) => updateField("pasangan_nama", e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                    className={inputCls}
                   />
                 </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold text-amber-600 border-b pb-2">
-                  Ahli Waris (Anak)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Nama Suami / Istri</label>
+                  <input
+                    value={formData.pasangan_nama || ""}
+                    onChange={(e) => updateField("pasangan_nama", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Jumlah Anak</label>
                   <input
                     type="number"
                     min={0}
@@ -779,225 +951,308 @@ export default function TambahDataTab({
                         jumlah_anak_terbilang: n > 0 ? terbilang(n) : "",
                       }));
                     }}
-                    className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                    className={inputCls}
                   />
+                </div>
+                <div>
+                  <label className={labelCls}>Terbilang</label>
                   <input
                     readOnly
                     value={formData.jumlah_anak_terbilang || ""}
-                    placeholder="Terbilang jumlah anak"
-                    className="px-3 py-2 border border-amber-200 rounded-lg text-xs bg-amber-50"
+                    className="w-full px-3.5 py-2.5 border border-amber-200 rounded-xl text-xs bg-amber-50 font-semibold"
                   />
                 </div>
-                {Array.from({ length: jmlAnak }, (_, idx) => {
-                  const i = idx + 1;
-                  return (
-                    <div
-                      key={i}
-                      className="p-3 bg-amber-50 border border-dashed border-amber-300 rounded-lg space-y-2"
-                    >
-                      <div className="text-xs font-bold text-amber-900">
-                        Anak ke-{i}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input
-                          placeholder="Nama"
-                          value={formData[`anak_${i}_nama`] || ""}
-                          onChange={(e) =>
-                            updateField(`anak_${i}_nama`, e.target.value)
-                          }
-                          className="px-2.5 py-1.5 border border-slate-200 rounded text-xs bg-white"
-                        />
-                        <input
-                          placeholder="Tempat Lahir"
-                          value={formData[`anak_${i}_tempat_lahir`] || ""}
-                          onChange={(e) =>
-                            updateField(`anak_${i}_tempat_lahir`, e.target.value)
-                          }
-                          className="px-2.5 py-1.5 border border-slate-200 rounded text-xs bg-white"
-                        />
-                        <input
-                          type="date"
-                          value={formData[`anak_${i}_tanggal_lahir`] || ""}
-                          onChange={(e) =>
-                            updateField(`anak_${i}_tanggal_lahir`, e.target.value)
-                          }
-                          className="px-2.5 py-1.5 border border-slate-200 rounded text-xs bg-white"
-                        />
-                        <input
-                          placeholder="Pekerjaan"
-                          value={formData[`anak_${i}_pekerjaan`] || ""}
-                          onChange={(e) =>
-                            updateField(`anak_${i}_pekerjaan`, e.target.value)
-                          }
-                          className="px-2.5 py-1.5 border border-slate-200 rounded text-xs bg-white"
-                        />
-                      </div>
-                      <input
-                        placeholder="Alamat"
-                        value={formData[`anak_${i}_alamat`] || ""}
-                        onChange={(e) =>
-                          updateField(`anak_${i}_alamat`, e.target.value)
-                        }
-                        className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-xs bg-white"
-                      />
-                    </div>
-                  );
-                })}
               </div>
-            </>
+
+              {jmlAnak > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                  {Array.from({ length: jmlAnak }, (_, idx) => {
+                    const i = idx + 1;
+                    return (
+                      <div
+                        key={i}
+                        className="p-3.5 bg-amber-50/50 border border-amber-200 rounded-xl space-y-2"
+                      >
+                        <div className="text-xs font-extrabold text-amber-900">
+                          Anak ke-{i}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className={labelCls}>Nama</label>
+                            <input
+                              value={formData[`anak_${i}_nama`] || ""}
+                              onChange={(e) =>
+                                updateField(`anak_${i}_nama`, e.target.value)
+                              }
+                              className={inputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Tempat Lahir</label>
+                            <input
+                              value={formData[`anak_${i}_tempat_lahir`] || ""}
+                              onChange={(e) =>
+                                updateField(
+                                  `anak_${i}_tempat_lahir`,
+                                  e.target.value
+                                )
+                              }
+                              className={inputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Tanggal Lahir</label>
+                            <input
+                              type="date"
+                              value={formData[`anak_${i}_tanggal_lahir`] || ""}
+                              onChange={(e) =>
+                                updateField(
+                                  `anak_${i}_tanggal_lahir`,
+                                  e.target.value
+                                )
+                              }
+                              className={inputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Pekerjaan</label>
+                            <input
+                              value={formData[`anak_${i}_pekerjaan`] || ""}
+                              onChange={(e) =>
+                                updateField(
+                                  `anak_${i}_pekerjaan`,
+                                  e.target.value
+                                )
+                              }
+                              className={inputCls}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className={labelCls}>Alamat</label>
+                          <input
+                            value={formData[`anak_${i}_alamat`] || ""}
+                            onChange={(e) =>
+                              updateField(`anak_${i}_alamat`, e.target.value)
+                            }
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
 
-          {/* Data Tanah & Batas & Saksi */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-            <h4 className="text-xs font-bold text-emerald-600 border-b pb-2">
-              🌍 Data Tanah
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <select
-                value={formData.jenis_tanah || ""}
-                onChange={(e) => updateField("jenis_tanah", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white"
-              >
-                <option value="">Pilih Jenis Tanah</option>
-                {JENIS_TANAH_LIST.map((j) => (
-                  <option key={j} value={j}>
-                    {j}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                placeholder="Luas Tanah (M²)"
-                value={formData.luas_tanah || ""}
-                onChange={(e) => updateField("luas_tanah", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-              <select
-                value={formData.dusun || ""}
-                onChange={(e) => updateField("dusun", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white"
-              >
-                <option value="">Pilih Dusun</option>
-                {DUSUN_LIST.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                placeholder="Tahun Pemberian / Perolehan"
-                value={formData.tahun_pemberian || ""}
-                onChange={(e) => updateField("tahun_pemberian", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
+          {/* 5. Data Tanah + Batas & Saksi */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
+                  <MapPin className="w-4 h-4" />
+                </span>
+                <h4 className="text-xs font-extrabold text-slate-800">
+                  Data Tanah & Lokasi
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Jenis Tanah</label>
+                  <select
+                    value={formData.jenis_tanah || ""}
+                    onChange={(e) => updateField("jenis_tanah", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">Pilih Jenis Tanah</option>
+                    {JENIS_TANAH_LIST.map((j) => (
+                      <option key={j} value={j}>
+                        {j}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Luas Tanah (M²)</label>
+                  <input
+                    type="number"
+                    placeholder="Contoh: 500"
+                    value={formData.luas_tanah || ""}
+                    onChange={(e) => updateField("luas_tanah", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Dusun</label>
+                  <select
+                    value={formData.dusun || ""}
+                    onChange={(e) => updateField("dusun", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">Pilih Dusun</option>
+                    {DUSUN_LIST.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Tahun Perolehan / Meninggal</label>
+                  <input
+                    type="number"
+                    placeholder="Contoh: 2024"
+                    value={formData.tahun_pemberian || ""}
+                    onChange={(e) =>
+                      updateField("tahun_pemberian", e.target.value)
+                    }
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Alamat Lokasi Tanah</label>
+                <input
+                  value={formData.alamat_tanah || ""}
+                  onChange={(e) => updateField("alamat_tanah", e.target.value)}
+                  placeholder="Contoh: Jalan Poros / Nama Kampung"
+                  className={inputCls}
+                />
+              </div>
             </div>
-            <textarea
-              rows={2}
-              placeholder="Alamat Lengkap Lokasi Tanah"
-              value={formData.alamat_tanah || ""}
-              onChange={(e) => updateField("alamat_tanah", e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-            />
-          </div>
 
-          <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-            <h4 className="text-xs font-bold text-slate-800 border-b pb-2">
-              📐 Batas Tanah & 👥 Saksi
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                placeholder="Batas Utara"
-                value={formData.batas_utara || ""}
-                onChange={(e) => updateField("batas_utara", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-              <input
-                placeholder="Batas Timur"
-                value={formData.batas_timur || ""}
-                onChange={(e) => updateField("batas_timur", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-              <input
-                placeholder="Batas Selatan"
-                value={formData.batas_selatan || ""}
-                onChange={(e) => updateField("batas_selatan", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-              <input
-                placeholder="Batas Barat"
-                value={formData.batas_barat || ""}
-                onChange={(e) => updateField("batas_barat", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-              <input
-                placeholder="Saksi 1"
-                value={formData.saksi1_nama || ""}
-                onChange={(e) => updateField("saksi1_nama", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-              <input
-                placeholder="Saksi 2"
-                value={formData.saksi2_nama || ""}
-                onChange={(e) => updateField("saksi2_nama", e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Upload PDF ke Supabase Storage */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-3">
-            <h4 className="text-xs font-bold text-pink-600 border-b pb-2">
-              📎 Upload Dokumen PDF (Supabase Storage)
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 border-2 border-dashed border-slate-200 rounded-lg bg-slate-50">
-                <label className="font-bold block mb-1">1. Kartu Keluarga (KK)</label>
-                <input
-                  type="file"
-                  accept=".pdf,image/*"
-                  onChange={(e) => handleFileChange("KK", e.target.files)}
-                />
+            <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700">
+                  <Compass className="w-4 h-4" />
+                </span>
+                <h4 className="text-xs font-extrabold text-slate-800">
+                  Batas Tanah & Saksi-Saksi
+                </h4>
               </div>
-              <div className="p-3 border-2 border-dashed border-slate-200 rounded-lg bg-slate-50">
-                <label className="font-bold block mb-1">2. KTP Pihak Pertama</label>
-                <input
-                  type="file"
-                  accept=".pdf,image/*"
-                  onChange={(e) => handleFileChange("KTP PIHAK 1", e.target.files)}
-                />
-              </div>
-              <div className="p-3 border-2 border-dashed border-slate-200 rounded-lg bg-slate-50">
-                <label className="font-bold block mb-1">3. KTP Pihak Kedua</label>
-                <input
-                  type="file"
-                  accept=".pdf,image/*"
-                  onChange={(e) => handleFileChange("KTP PIHAK 2", e.target.files)}
-                />
-              </div>
-              <div className="p-3 border-2 border-dashed border-slate-200 rounded-lg bg-slate-50">
-                <label className="font-bold block mb-1">4. Dokumen Tambahan</label>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,image/*"
-                  onChange={(e) => handleFileChange("DOKUMEN LAIN", e.target.files)}
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Batas Utara</label>
+                  <input
+                    value={formData.batas_utara || ""}
+                    onChange={(e) => updateField("batas_utara", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Batas Timur</label>
+                  <input
+                    value={formData.batas_timur || ""}
+                    onChange={(e) => updateField("batas_timur", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Batas Selatan</label>
+                  <input
+                    value={formData.batas_selatan || ""}
+                    onChange={(e) => updateField("batas_selatan", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Batas Barat</label>
+                  <input
+                    value={formData.batas_barat || ""}
+                    onChange={(e) => updateField("batas_barat", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Saksi 1</label>
+                  <input
+                    value={formData.saksi1_nama || ""}
+                    onChange={(e) => updateField("saksi1_nama", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Saksi 2</label>
+                  <input
+                    value={formData.saksi2_nama || ""}
+                    onChange={(e) => updateField("saksi2_nama", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-bold shadow"
-          >
-            {submitting
-              ? "⏳ Menyimpan ke Supabase..."
-              : targetRecord
-              ? `💾 Simpan Perubahan ke ${layanan} (ID Tetap: ${targetRecord.id})`
-              : "💾 Simpan Data Pendaftaran"}
-          </button>
+          {/* 6. Upload Dokumen */}
+          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+              <span className="p-1.5 rounded-lg bg-pink-100 text-pink-700">
+                <UploadCloud className="w-4 h-4" />
+              </span>
+              <h4 className="text-xs font-extrabold text-slate-800">
+                Upload Dokumen Persyaratan (Supabase Storage)
+              </h4>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              {[
+                { key: "KK", label: "1. Kartu Keluarga (KK)", multi: false },
+                { key: "KTP PIHAK 1", label: "2. KTP Pihak Pertama", multi: false },
+                { key: "KTP PIHAK 2", label: "3. KTP Pihak Kedua", multi: false },
+                { key: "DOKUMEN LAIN", label: "4. Dokumen Tambahan", multi: true },
+              ].map((doc) => {
+                const picked = filesMap[doc.key] || [];
+                return (
+                  <label
+                    key={doc.key}
+                    className="p-3.5 border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-xl bg-slate-50/70 hover:bg-indigo-50/30 cursor-pointer transition flex flex-col justify-between gap-2"
+                  >
+                    <span className="font-bold text-slate-700 text-[11px]">
+                      {doc.label}
+                    </span>
+                    <input
+                      type="file"
+                      multiple={doc.multi}
+                      accept=".pdf,image/*"
+                      onChange={(e) => handleFileChange(doc.key, e.target.files)}
+                      className="text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                    />
+                    {picked.length > 0 && (
+                      <span className="text-[10px] font-bold text-emerald-700 truncate">
+                        ✓ {picked.length} file dipilih
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 7. Action Bar */}
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleResetForm}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-xs transition"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset Form</span>
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 disabled:opacity-60 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-indigo-600/25 transition"
+            >
+              <Save className="w-4 h-4" />
+              <span>
+                {submitting
+                  ? "Menyimpan ke Supabase..."
+                  : targetRecord
+                  ? `Simpan Perubahan ke ${layanan} (ID Tetap: ${targetRecord.id})`
+                  : "Simpan Data Pendaftaran"}
+              </span>
+            </button>
+          </div>
         </>
       )}
     </form>
