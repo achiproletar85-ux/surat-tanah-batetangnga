@@ -2,6 +2,19 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Compass,
+  FileText,
+  Loader2,
+  MapPin,
+  Pencil,
+  Save,
+  ShieldCheck,
+  UploadCloud,
+  User,
+  Users,
+  X,
+} from "lucide-react";
+import {
   DUSUN_LIST,
   DataRaw,
   JENIS_TANAH_LIST,
@@ -140,6 +153,18 @@ export function StatusModal({
 }
 
 /* ===================== 2. MODAL EDIT DATA LENGKAP ===================== */
+const editInputCls =
+  "w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/80 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 outline-none transition";
+
+const editInputWhiteCls =
+  "w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 outline-none transition";
+
+const editLabelCls =
+  "block font-bold text-slate-500 text-[10px] uppercase tracking-wider mb-1";
+
+const editSectionCls =
+  "bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-3";
+
 export function EditModal({
   editId,
   initialRow,
@@ -176,6 +201,7 @@ export function EditModal({
       setHp(res.data_raw?.no_hp || res.hp || "");
       setStatus(res.status_berkas);
       setCatatan(res.catatan_admin || "");
+      setNewFiles([]);
     };
 
     if (initialRow && initialRow.id === editId) {
@@ -235,202 +261,240 @@ export function EditModal({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-3xl w-full max-h-[90vh] flex flex-col shadow-xl relative">
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-red-100 text-slate-600 text-sm"
-        >
-          ✕
-        </button>
-        <h4 className="text-base font-extrabold text-slate-800">
-          ✏️ Edit Data Pendaftaran
-        </h4>
-        <p className="text-xs font-mono font-bold text-indigo-600 mb-3">
-          ID: {editId} {row ? `• ${row.layanan}` : ""}
-        </p>
+  const layananBadge = row ? LAYANAN_CONFIG[row.layanan] : null;
+  const statusBadge = STATUS_CONFIG[status];
 
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-slate-50 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        {/* Header Modal */}
+        <div className="bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <Pencil className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm sm:text-base font-extrabold text-slate-800 truncate">
+                Edit Data Pendaftaran
+              </h4>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono font-bold text-[11px]">
+                  {editId}
+                </span>
+                {layananBadge && (
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${layananBadge.badgeClass}`}
+                  >
+                    {layananBadge.emoji} {layananBadge.label}
+                  </span>
+                )}
+                {statusBadge && (
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${statusBadge.badgeClass}`}
+                  >
+                    {statusBadge.emoji} {statusBadge.label}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Tutup modal"
+            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center transition shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
         {loading || !row ? (
-          <div className="py-12 text-center text-xs text-slate-400">
-            ⏳ Memuat data...
+          <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
+            <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+            <span>Memuat data pendaftaran...</span>
           </div>
         ) : (
-          <div className="overflow-y-auto flex-1 pr-1 space-y-4 text-xs">
+          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 text-xs">
             {/* Nomor Surat */}
-            <div className="p-3 bg-violet-50 border border-violet-200 rounded-xl">
-              <label className="block font-bold text-violet-700 text-[10px] uppercase mb-1">
-                📄 Nomor Surat Tercetak
-              </label>
+            <div className="bg-gradient-to-r from-violet-50 to-indigo-50/70 border border-violet-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center">
+                  <FileText className="w-3.5 h-3.5" />
+                </div>
+                <label className="font-bold text-violet-800 text-[11px] uppercase tracking-wider">
+                  Nomor Surat Tercetak
+                </label>
+              </div>
               <input
                 value={raw._nomorSuratTercetak || ""}
                 onChange={(e) => setRawField("_nomorSuratTercetak", e.target.value)}
-                placeholder="145-xxx/Des.Bat/560/xx/2026"
-                className="w-full px-3 py-2 border-2 border-violet-300 rounded-lg font-mono font-semibold bg-white"
+                placeholder="Contoh: 145-001/Des.Bat/560/VII/2026"
+                className="w-full px-3.5 py-2.5 border border-violet-300 rounded-xl font-mono font-semibold text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15 outline-none transition"
               />
             </div>
 
-            {/* Pemohon */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Nama Pemohon *
-                </label>
-                <input
-                  value={nama}
-                  onChange={(e) => setNama(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
+            {/* Data Pemohon */}
+            <div className={editSectionCls}>
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <User className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="text-xs font-extrabold text-slate-800">
+                    Data Pemohon
+                  </h5>
+                  <p className="text-[10px] text-slate-400">
+                    Identitas utama pemohon layanan sertifikat
+                  </p>
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  NIK
-                </label>
-                <input
-                  value={raw.nik || ""}
-                  onChange={(e) => setRawField("nik", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  No HP
-                </label>
-                <input
-                  value={hp}
-                  onChange={(e) => setHp(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Alamat Pemohon
-                </label>
-                <input
-                  value={raw.alamat || ""}
-                  onChange={(e) => setRawField("alamat", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={editLabelCls}>Nama Pemohon *</label>
+                  <input
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder="Nama lengkap pemohon"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>NIK</label>
+                  <input
+                    value={raw.nik || ""}
+                    onChange={(e) => setRawField("nik", e.target.value)}
+                    placeholder="16 digit NIK"
+                    className={`${editInputCls} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>No. HP / WhatsApp</label>
+                  <input
+                    value={hp}
+                    onChange={(e) => setHp(e.target.value)}
+                    placeholder="08xxxxxxxxxx"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>Alamat Pemohon</label>
+                  <input
+                    value={raw.alamat || ""}
+                    onChange={(e) => setRawField("alamat", e.target.value)}
+                    placeholder="Alamat domisili pemohon"
+                    className={editInputCls}
+                  />
+                </div>
               </div>
             </div>
 
             {/* Pihak Spesifik Layanan */}
             {row.layanan === "HIBAH" && (
               <div className="space-y-3">
-                <div className="p-3 bg-rose-50/50 rounded-xl border border-rose-100 space-y-2">
-                  <div className="font-bold text-rose-700 text-[11px] uppercase">
-                    A. Pemberi Hibah (Pihak Pertama)
+                <div className="bg-rose-50/40 rounded-2xl border border-rose-200/80 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center gap-2 pb-2 border-b border-rose-200/60">
+                    <span className="w-6 h-6 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold flex items-center justify-center">
+                      A
+                    </span>
+                    <span className="font-extrabold text-rose-800 text-xs">
+                      Pemberi Hibah (Pihak Pertama)
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Nama Pemberi
-                      </label>
+                      <label className={editLabelCls}>Nama Pemberi</label>
                       <input
                         value={raw.pemberi_nama || ""}
                         onChange={(e) => setRawField("pemberi_nama", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tempat Lahir
-                      </label>
+                      <label className={editLabelCls}>Tempat Lahir</label>
                       <input
                         value={raw.pemberi_tempat_lahir || ""}
                         onChange={(e) => setRawField("pemberi_tempat_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tanggal Lahir
-                      </label>
+                      <label className={editLabelCls}>Tanggal Lahir</label>
                       <input
                         type="date"
                         value={raw.pemberi_tanggal_lahir || ""}
                         onChange={(e) => setRawField("pemberi_tanggal_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Pekerjaan
-                      </label>
+                      <label className={editLabelCls}>Pekerjaan</label>
                       <input
                         value={raw.pemberi_pekerjaan || ""}
                         onChange={(e) => setRawField("pemberi_pekerjaan", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                      Alamat Pemberi
-                    </label>
+                    <label className={editLabelCls}>Alamat Pemberi</label>
                     <input
                       value={raw.pemberi_alamat || ""}
                       onChange={(e) => setRawField("pemberi_alamat", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                 </div>
 
-                <div className="p-3 bg-sky-50/50 rounded-xl border border-sky-100 space-y-2">
-                  <div className="font-bold text-sky-700 text-[11px] uppercase">
-                    B. Penerima Hibah (Pihak Kedua)
+                <div className="bg-sky-50/40 rounded-2xl border border-sky-200/80 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center gap-2 pb-2 border-b border-sky-200/60">
+                    <span className="w-6 h-6 rounded-lg bg-sky-600 text-white text-[11px] font-extrabold flex items-center justify-center">
+                      B
+                    </span>
+                    <span className="font-extrabold text-sky-800 text-xs">
+                      Penerima Hibah (Pihak Kedua)
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Nama Penerima
-                      </label>
+                      <label className={editLabelCls}>Nama Penerima</label>
                       <input
                         value={raw.penerima_nama || ""}
                         onChange={(e) => setRawField("penerima_nama", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tempat Lahir
-                      </label>
+                      <label className={editLabelCls}>Tempat Lahir</label>
                       <input
                         value={raw.penerima_tempat_lahir || ""}
                         onChange={(e) => setRawField("penerima_tempat_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tanggal Lahir
-                      </label>
+                      <label className={editLabelCls}>Tanggal Lahir</label>
                       <input
                         type="date"
                         value={raw.penerima_tanggal_lahir || ""}
                         onChange={(e) => setRawField("penerima_tanggal_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Pekerjaan
-                      </label>
+                      <label className={editLabelCls}>Pekerjaan</label>
                       <input
                         value={raw.penerima_pekerjaan || ""}
                         onChange={(e) => setRawField("penerima_pekerjaan", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                      Alamat Penerima
-                    </label>
+                    <label className={editLabelCls}>Alamat Penerima</label>
                     <input
                       value={raw.penerima_alamat || ""}
                       onChange={(e) => setRawField("penerima_alamat", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                 </div>
@@ -439,127 +503,117 @@ export function EditModal({
 
             {row.layanan === "JUALBELI" && (
               <div className="space-y-3">
-                <div className="p-3 bg-orange-50/50 rounded-xl border border-orange-100 space-y-2">
-                  <div className="font-bold text-orange-700 text-[11px] uppercase">
-                    A. Penjual (Pihak Pertama)
+                <div className="bg-orange-50/40 rounded-2xl border border-orange-200/80 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center gap-2 pb-2 border-b border-orange-200/60">
+                    <span className="w-6 h-6 rounded-lg bg-orange-600 text-white text-[11px] font-extrabold flex items-center justify-center">
+                      A
+                    </span>
+                    <span className="font-extrabold text-orange-800 text-xs">
+                      Penjual (Pihak Pertama)
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Nama Penjual
-                      </label>
+                      <label className={editLabelCls}>Nama Penjual</label>
                       <input
                         value={raw.penjual_nama || ""}
                         onChange={(e) => setRawField("penjual_nama", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tempat Lahir
-                      </label>
+                      <label className={editLabelCls}>Tempat Lahir</label>
                       <input
                         value={raw.penjual_tempat_lahir || ""}
                         onChange={(e) => setRawField("penjual_tempat_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tanggal Lahir
-                      </label>
+                      <label className={editLabelCls}>Tanggal Lahir</label>
                       <input
                         type="date"
                         value={raw.penjual_tanggal_lahir || ""}
                         onChange={(e) => setRawField("penjual_tanggal_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Pekerjaan
-                      </label>
+                      <label className={editLabelCls}>Pekerjaan</label>
                       <input
                         value={raw.penjual_pekerjaan || ""}
                         onChange={(e) => setRawField("penjual_pekerjaan", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                      Alamat Penjual
-                    </label>
+                    <label className={editLabelCls}>Alamat Penjual</label>
                     <input
                       value={raw.penjual_alamat || ""}
                       onChange={(e) => setRawField("penjual_alamat", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                 </div>
 
-                <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 space-y-2">
-                  <div className="font-bold text-emerald-700 text-[11px] uppercase">
-                    B. Pembeli (Pihak Kedua)
+                <div className="bg-emerald-50/40 rounded-2xl border border-emerald-200/80 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center gap-2 pb-2 border-b border-emerald-200/60">
+                    <span className="w-6 h-6 rounded-lg bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center">
+                      B
+                    </span>
+                    <span className="font-extrabold text-emerald-800 text-xs">
+                      Pembeli (Pihak Kedua)
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Nama Pembeli
-                      </label>
+                      <label className={editLabelCls}>Nama Pembeli</label>
                       <input
                         value={raw.pembeli_nama || ""}
                         onChange={(e) => setRawField("pembeli_nama", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tempat Lahir
-                      </label>
+                      <label className={editLabelCls}>Tempat Lahir</label>
                       <input
                         value={raw.pembeli_tempat_lahir || ""}
                         onChange={(e) => setRawField("pembeli_tempat_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Tanggal Lahir
-                      </label>
+                      <label className={editLabelCls}>Tanggal Lahir</label>
                       <input
                         type="date"
                         value={raw.pembeli_tanggal_lahir || ""}
                         onChange={(e) => setRawField("pembeli_tanggal_lahir", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                        Pekerjaan
-                      </label>
+                      <label className={editLabelCls}>Pekerjaan</label>
                       <input
                         value={raw.pembeli_pekerjaan || ""}
                         onChange={(e) => setRawField("pembeli_pekerjaan", e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                        className={editInputWhiteCls}
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                      Alamat Pembeli
-                    </label>
+                    <label className={editLabelCls}>Alamat Pembeli</label>
                     <input
                       value={raw.pembeli_alamat || ""}
                       onChange={(e) => setRawField("pembeli_alamat", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-violet-50/60 rounded-xl border border-violet-100">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-violet-50/50 rounded-2xl border border-violet-200/80 shadow-xs">
                   <div>
-                    <label className="block font-bold text-violet-700 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-violet-700 text-[10px] uppercase tracking-wider mb-1">
                       Harga Pembelian (Rp)
                     </label>
                     <input
@@ -573,27 +627,27 @@ export function EditModal({
                           harga_terbilang: n ? `${terbilang(n)} Rupiah` : "",
                         }));
                       }}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={`${editInputWhiteCls} font-mono font-semibold`}
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-violet-700 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-violet-700 text-[10px] uppercase tracking-wider mb-1">
                       Terbilang
                     </label>
                     <input
                       value={raw.harga_terbilang || ""}
                       onChange={(e) => setRawField("harga_terbilang", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-violet-700 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-violet-700 text-[10px] uppercase tracking-wider mb-1">
                       Status Bayar
                     </label>
                     <select
                       value={raw.status_bayar || "LUNAS"}
                       onChange={(e) => setRawField("status_bayar", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     >
                       <option value="LUNAS">LUNAS</option>
                       <option value="BELUM LUNAS">BELUM LUNAS</option>
@@ -604,30 +658,38 @@ export function EditModal({
             )}
 
             {row.layanan === "AHLIWARIS" && (
-              <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-100 space-y-3">
+              <div className="p-4 bg-amber-50/50 rounded-2xl border border-amber-200/80 space-y-3 shadow-xs">
+                <div className="flex items-center gap-2 pb-2 border-b border-amber-200/70">
+                  <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <span className="font-extrabold text-amber-900 text-xs">
+                    Data Pewaris & Ahli Waris
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-amber-800 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-amber-800 text-[10px] uppercase tracking-wider mb-1">
                       Nama Almarhum
                     </label>
                     <input
                       value={raw.almarhum_nama || ""}
                       onChange={(e) => setRawField("almarhum_nama", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-amber-800 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-amber-800 text-[10px] uppercase tracking-wider mb-1">
                       Suami / Istri
                     </label>
                     <input
                       value={raw.pasangan_nama || ""}
                       onChange={(e) => setRawField("pasangan_nama", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-amber-800 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-amber-800 text-[10px] uppercase tracking-wider mb-1">
                       Jumlah Anak
                     </label>
                     <input
@@ -643,17 +705,17 @@ export function EditModal({
                           jumlah_anak_terbilang: n > 0 ? terbilang(n) : "",
                         }));
                       }}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-amber-800 text-[10px] uppercase mb-1">
+                    <label className="block font-bold text-amber-800 text-[10px] uppercase tracking-wider mb-1">
                       Terbilang Jumlah Anak
                     </label>
                     <input
                       value={raw.jumlah_anak_terbilang || ""}
                       onChange={(e) => setRawField("jumlah_anak_terbilang", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      className={editInputWhiteCls}
                     />
                   </div>
                 </div>
@@ -663,40 +725,62 @@ export function EditModal({
                   (_, idx) => {
                     const i = idx + 1;
                     return (
-                      <div key={i} className="p-2.5 bg-white rounded-lg border border-amber-200 space-y-2">
-                        <div className="font-bold text-amber-900 text-[11px]">Anak ke-{i}</div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div
+                        key={i}
+                        className="p-3 bg-white rounded-xl border border-amber-200 space-y-2.5 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px]">
+                            Anak ke-{i}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className={editLabelCls}>Nama Anak</label>
+                            <input
+                              placeholder="Nama lengkap"
+                              value={raw[`anak_${i}_nama`] || ""}
+                              onChange={(e) => setRawField(`anak_${i}_nama`, e.target.value)}
+                              className={editInputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className={editLabelCls}>Tempat Lahir</label>
+                            <input
+                              placeholder="Tempat lahir"
+                              value={raw[`anak_${i}_tempat_lahir`] || ""}
+                              onChange={(e) => setRawField(`anak_${i}_tempat_lahir`, e.target.value)}
+                              className={editInputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className={editLabelCls}>Tanggal Lahir</label>
+                            <input
+                              type="date"
+                              value={raw[`anak_${i}_tanggal_lahir`] || ""}
+                              onChange={(e) => setRawField(`anak_${i}_tanggal_lahir`, e.target.value)}
+                              className={editInputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className={editLabelCls}>Pekerjaan</label>
+                            <input
+                              placeholder="Pekerjaan"
+                              value={raw[`anak_${i}_pekerjaan`] || ""}
+                              onChange={(e) => setRawField(`anak_${i}_pekerjaan`, e.target.value)}
+                              className={editInputCls}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className={editLabelCls}>Alamat</label>
                           <input
-                            placeholder="Nama"
-                            value={raw[`anak_${i}_nama`] || ""}
-                            onChange={(e) => setRawField(`anak_${i}_nama`, e.target.value)}
-                            className="px-2.5 py-1.5 border border-slate-200 rounded"
-                          />
-                          <input
-                            placeholder="Tempat Lahir"
-                            value={raw[`anak_${i}_tempat_lahir`] || ""}
-                            onChange={(e) => setRawField(`anak_${i}_tempat_lahir`, e.target.value)}
-                            className="px-2.5 py-1.5 border border-slate-200 rounded"
-                          />
-                          <input
-                            type="date"
-                            value={raw[`anak_${i}_tanggal_lahir`] || ""}
-                            onChange={(e) => setRawField(`anak_${i}_tanggal_lahir`, e.target.value)}
-                            className="px-2.5 py-1.5 border border-slate-200 rounded"
-                          />
-                          <input
-                            placeholder="Pekerjaan"
-                            value={raw[`anak_${i}_pekerjaan`] || ""}
-                            onChange={(e) => setRawField(`anak_${i}_pekerjaan`, e.target.value)}
-                            className="px-2.5 py-1.5 border border-slate-200 rounded"
+                            placeholder="Alamat tempat tinggal"
+                            value={raw[`anak_${i}_alamat`] || ""}
+                            onChange={(e) => setRawField(`anak_${i}_alamat`, e.target.value)}
+                            className={editInputCls}
                           />
                         </div>
-                        <input
-                          placeholder="Alamat"
-                          value={raw[`anak_${i}_alamat`] || ""}
-                          onChange={(e) => setRawField(`anak_${i}_alamat`, e.target.value)}
-                          className="w-full px-2.5 py-1.5 border border-slate-200 rounded"
-                        />
                       </div>
                     );
                   }
@@ -705,148 +789,175 @@ export function EditModal({
             )}
 
             {/* Data Tanah */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Jenis Tanah
-                </label>
-                <select
-                  value={raw.jenis_tanah || ""}
-                  onChange={(e) => setRawField("jenis_tanah", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                >
-                  <option value="">Pilih</option>
-                  {JENIS_TANAH_LIST.map((j) => (
-                    <option key={j} value={j}>
-                      {j}
-                    </option>
-                  ))}
-                </select>
+            <div className={editSectionCls}>
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="text-xs font-extrabold text-slate-800">
+                    Data Tanah & Lokasi
+                  </h5>
+                  <p className="text-[10px] text-slate-400">
+                    Detail objek tanah, luas, dusun, dan tahun perolehan
+                  </p>
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Luas (M²)
-                </label>
-                <input
-                  type="number"
-                  value={raw.luas_tanah || ""}
-                  onChange={(e) => setRawField("luas_tanah", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className={editLabelCls}>Jenis Tanah</label>
+                  <select
+                    value={raw.jenis_tanah || ""}
+                    onChange={(e) => setRawField("jenis_tanah", e.target.value)}
+                    className={editInputCls}
+                  >
+                    <option value="">Pilih</option>
+                    {JENIS_TANAH_LIST.map((j) => (
+                      <option key={j} value={j}>
+                        {j}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={editLabelCls}>Luas (M²)</label>
+                  <input
+                    type="number"
+                    value={raw.luas_tanah || ""}
+                    onChange={(e) => setRawField("luas_tanah", e.target.value)}
+                    placeholder="Contoh: 10000"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>Dusun</label>
+                  <select
+                    value={raw.dusun || ""}
+                    onChange={(e) => setRawField("dusun", e.target.value)}
+                    className={editInputCls}
+                  >
+                    <option value="">Pilih</option>
+                    {DUSUN_LIST.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={editLabelCls}>Tahun Pemberian</label>
+                  <input
+                    type="number"
+                    value={raw.tahun_pemberian || ""}
+                    onChange={(e) => setRawField("tahun_pemberian", e.target.value)}
+                    placeholder="2026"
+                    className={editInputCls}
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Dusun
-                </label>
-                <select
-                  value={raw.dusun || ""}
-                  onChange={(e) => setRawField("dusun", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                >
-                  <option value="">Pilih</option>
-                  {DUSUN_LIST.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Tahun Pemberian
-                </label>
-                <input
-                  type="number"
-                  value={raw.tahun_pemberian || ""}
-                  onChange={(e) => setRawField("tahun_pemberian", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
-              </div>
-            </div>
 
-            <div>
-              <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                Alamat Lokasi Tanah
-              </label>
-              <input
-                value={raw.alamat_tanah || ""}
-                onChange={(e) => setRawField("alamat_tanah", e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-              />
+              <div>
+                <label className={editLabelCls}>Alamat Lokasi Tanah</label>
+                <input
+                  value={raw.alamat_tanah || ""}
+                  onChange={(e) => setRawField("alamat_tanah", e.target.value)}
+                  placeholder="Nama lokasi / jalan / kampung objek tanah"
+                  className={editInputCls}
+                />
+              </div>
             </div>
 
             {/* Batas & Saksi */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Batas Utara
-                </label>
-                <input
-                  value={raw.batas_utara || ""}
-                  onChange={(e) => setRawField("batas_utara", e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg"
-                />
+            <div className={editSectionCls}>
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <Compass className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="text-xs font-extrabold text-slate-800">
+                    Batas-Batas Tanah & Saksi
+                  </h5>
+                  <p className="text-[10px] text-slate-400">
+                    Nama pemilik berbatasan di 4 penjuru dan dua saksi
+                  </p>
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Batas Timur
-                </label>
-                <input
-                  value={raw.batas_timur || ""}
-                  onChange={(e) => setRawField("batas_timur", e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg"
-                />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className={editLabelCls}>Batas Utara</label>
+                  <input
+                    value={raw.batas_utara || ""}
+                    onChange={(e) => setRawField("batas_utara", e.target.value)}
+                    placeholder="Nama / jalan"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>Batas Timur</label>
+                  <input
+                    value={raw.batas_timur || ""}
+                    onChange={(e) => setRawField("batas_timur", e.target.value)}
+                    placeholder="Nama / jalan"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>Batas Selatan</label>
+                  <input
+                    value={raw.batas_selatan || ""}
+                    onChange={(e) => setRawField("batas_selatan", e.target.value)}
+                    placeholder="Nama / jalan"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>Batas Barat</label>
+                  <input
+                    value={raw.batas_barat || ""}
+                    onChange={(e) => setRawField("batas_barat", e.target.value)}
+                    placeholder="Nama / jalan"
+                    className={editInputCls}
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Batas Selatan
-                </label>
-                <input
-                  value={raw.batas_selatan || ""}
-                  onChange={(e) => setRawField("batas_selatan", e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Batas Barat
-                </label>
-                <input
-                  value={raw.batas_barat || ""}
-                  onChange={(e) => setRawField("batas_barat", e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg"
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Saksi 1
-                </label>
-                <input
-                  value={raw.saksi1_nama || ""}
-                  onChange={(e) => setRawField("saksi1_nama", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-500 text-[10px] uppercase mb-1">
-                  Saksi 2
-                </label>
-                <input
-                  value={raw.saksi2_nama || ""}
-                  onChange={(e) => setRawField("saksi2_nama", e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className={editLabelCls}>Saksi 1</label>
+                  <input
+                    value={raw.saksi1_nama || ""}
+                    onChange={(e) => setRawField("saksi1_nama", e.target.value)}
+                    placeholder="Nama lengkap saksi 1"
+                    className={editInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={editLabelCls}>Saksi 2</label>
+                  <input
+                    value={raw.saksi2_nama || ""}
+                    onChange={(e) => setRawField("saksi2_nama", e.target.value)}
+                    placeholder="Nama lengkap saksi 2"
+                    className={editInputCls}
+                  />
+                </div>
               </div>
             </div>
 
             {/* Upload Tambahan */}
-            <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl">
-              <label className="block font-bold text-slate-600 text-[10px] uppercase mb-1">
-                📎 Tambah File Dokumen Baru (Supabase Storage)
-              </label>
+            <div className="p-4 bg-white border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl transition">
+              <div className="flex items-center gap-2.5 mb-2">
+                <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                  <UploadCloud className="w-4 h-4" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px]">
+                    Tambah File Dokumen Baru
+                  </label>
+                  <p className="text-[10px] text-slate-400">
+                    Format PDF atau gambar (opsional)
+                  </p>
+                </div>
+              </div>
               <input
                 type="file"
                 multiple
@@ -854,55 +965,84 @@ export function EditModal({
                 onChange={(e) =>
                   setNewFiles(e.target.files ? Array.from(e.target.files) : [])
                 }
+                className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
               />
+              {newFiles.length > 0 && (
+                <p className="mt-2 text-[11px] font-semibold text-indigo-600">
+                  {newFiles.length} file siap diunggah saat menyimpan
+                </p>
+              )}
             </div>
 
             {/* Status & Catatan */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t">
-              <div>
-                <label className="block font-bold text-red-600 text-[10px] uppercase mb-1">
-                  Status Berkas
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as StatusBerkas)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                >
-                  {(Object.keys(STATUS_CONFIG) as StatusBerkas[]).map((k) => (
-                    <option key={k} value={k}>
-                      {STATUS_CONFIG[k].emoji} {STATUS_CONFIG[k].label}
-                    </option>
-                  ))}
-                </select>
+            <div className={editSectionCls}>
+              <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+                <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="text-xs font-extrabold text-slate-800">
+                    Status Berkas & Catatan Admin
+                  </h5>
+                  <p className="text-[10px] text-slate-400">
+                    Perbarui progres berkas atau tambahkan catatan internal
+                  </p>
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-red-600 text-[10px] uppercase mb-1">
-                  Catatan Admin
-                </label>
-                <textarea
-                  rows={2}
-                  value={catatan}
-                  onChange={(e) => setCatatan(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={editLabelCls}>Status Berkas</label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as StatusBerkas)}
+                    className={editInputCls}
+                  >
+                    {(Object.keys(STATUS_CONFIG) as StatusBerkas[]).map((k) => (
+                      <option key={k} value={k}>
+                        {STATUS_CONFIG[k].emoji} {STATUS_CONFIG[k].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={editLabelCls}>Catatan Admin</label>
+                  <textarea
+                    rows={2}
+                    value={catatan}
+                    onChange={(e) => setCatatan(e.target.value)}
+                    placeholder="Tambahkan catatan jika ada..."
+                    className={editInputCls}
+                  />
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
+        {/* Footer Modal */}
+        <div className="bg-white px-5 py-3.5 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
           >
             Batal
           </button>
           <button
             disabled={saving || loading}
             onClick={handleSave}
-            className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+            className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm shadow-indigo-500/20 inline-flex items-center gap-1.5 transition"
           >
-            {saving ? "⏳ Menyimpan..." : "💾 Simpan Perubahan"}
+            {saving ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Menyimpan...
+              </>
+            ) : (
+              <>
+                <Save className="w-3.5 h-3.5" />
+                Simpan Perubahan
+              </>
+            )}
           </button>
         </div>
       </div>
