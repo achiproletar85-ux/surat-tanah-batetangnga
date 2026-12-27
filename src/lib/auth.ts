@@ -13,7 +13,7 @@ export function getAdminPassword(): string {
 }
 
 export function getBendaharaPassword(): string {
-  return process.env.BENDAHARA_PASSWORD || "bendahara2026";
+  return process.env.BENDAHARA_PASSWORD || "thaya2026";
 }
 
 export function authenticatePassword(password: string): UserRole | null {
