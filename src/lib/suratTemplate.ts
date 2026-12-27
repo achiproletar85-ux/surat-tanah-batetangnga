@@ -221,9 +221,15 @@ export function generateSuratHtml(
       </table>
     `;
   } else {
+    const formatLuas = (val?: string | number | null) => {
+      const s = String(val ?? "").trim();
+      if (!s) return "-";
+      return /^\d+$/.test(s) ? Number(s).toLocaleString("id-ID") : s;
+    };
+
     const isiPernyataan = isHibah
       ? `Pihak Pertama dengan ini memberikan/Menghibahkan Sebidang <b>${esc(raw.jenis_tanah || "Tanah")}</b> seluas &plusmn; <b>${esc(raw.luas_tanah || "-")}</b> Meter Persegi (M&sup2;) yang terletak di ${esc(raw.alamat_tanah || "-")} Dusun ${esc(raw.dusun || "-")} Desa Batetangnga Kecamatan Binuang Kabupaten Polewali Mandar Kepada Pihak Kedua Pada tahun ${esc(raw.tahun_pemberian || "-")} Dengan batas-batas sebagai berikut :`
-      : `Pihak Pertama dengan ini menyatakan telah melakukan Pengoperan Hak Atas sebidang tanah (${esc(raw.jenis_tanah || "Tanah")}) seluas Kurang Lebih <b>${esc(raw.luas_tanah || "-")}</b> Meter Persegi yang terletak di ${esc(raw.alamat_tanah || "-")} Dusun ${esc(raw.dusun || "-")} Desa Batetangnga Kecamatan Binuang, Kabupaten Polewali Mandar kepada Pihak Kedua pada tahun ${esc(raw.tahun_pemberian || "-")} dengan batas-batas sebagai berikut :`;
+      : `Pihak Pertama dengan ini menyatakan telah melakukan Pengoperan Hak Atas sebidang tanah (${esc(raw.jenis_tanah || "Tanah")}) seluas Kurang Lebih &plusmn; <b>${esc(formatLuas(raw.luas_tanah))}</b> Meter Persegi (M&sup2;) yang terletak di ${esc(raw.alamat_tanah || "-")} Dusun ${esc(raw.dusun || "-")} Desa Batetangnga Kecamatan Binuang, Kabupaten Polewali Mandar kepada Pihak Kedua pada tahun ${esc(raw.tahun_pemberian || "-")} dengan batas-batas sebagai berikut :`;
 
     const isiPenerimaan = isHibah
       ? `dan Pihak Kedua menerima pemberian/Hibah atas tanah tersebut.`

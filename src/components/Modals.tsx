@@ -2066,10 +2066,17 @@ export function CetakSuratModal({
               <>
                 Pihak Pertama dengan ini menyatakan telah melakukan Pengoperan
                 Hak Atas sebidang tanah ({raw.jenis_tanah || "Tanah"}) seluas
-                Kurang Lebih <strong>{raw.luas_tanah || "-"}</strong> Meter
-                Persegi yang terletak di {raw.alamat_tanah || "-"} Dusun{" "}
-                {raw.dusun || "-"} Desa Batetangnga Kecamatan Binuang, Kabupaten
-                Polewali Mandar kepada Pihak Kedua pada tahun{" "}
+                Kurang Lebih ±{" "}
+                <strong>
+                  {/^\d+$/.test(String(raw.luas_tanah ?? "").trim())
+                    ? Number(String(raw.luas_tanah).trim()).toLocaleString(
+                        "id-ID"
+                      )
+                    : raw.luas_tanah || "-"}
+                </strong>{" "}
+                Meter Persegi (M²) yang terletak di {raw.alamat_tanah || "-"}{" "}
+                Dusun {raw.dusun || "-"} Desa Batetangnga Kecamatan Binuang,
+                Kabupaten Polewali Mandar kepada Pihak Kedua pada tahun{" "}
                 {raw.tahun_pemberian || "-"} dengan batas-batas sebagai berikut :
               </>
             ) : (
