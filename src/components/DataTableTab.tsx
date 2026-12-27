@@ -242,7 +242,7 @@ export default function DataTableTab({
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Cari ID, Nama, HP, NIK, Dusun, atau No. Surat..."
+            placeholder="Cari ID, Nama, HP, NIK, Dusun, No. Surat..."
             className="w-full bg-transparent text-xs outline-none"
           />
         </div>
@@ -352,65 +352,65 @@ export default function DataTableTab({
 
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto">
-        <table className="w-full border-collapse min-w-[1280px] text-left">
+        <table className="w-full border-collapse min-w-[1120px] text-left">
           <thead>
             <tr className="bg-slate-900 text-slate-100 text-[10px] font-bold uppercase tracking-wider">
               <th
                 onClick={() => toggleSort("id")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 ID ↕
               </th>
               <th
                 onClick={() => toggleSort("created_at")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 Tanggal ↕
               </th>
               <th
                 onClick={() => toggleSort("layanan")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 Layanan ↕
               </th>
               <th
                 onClick={() => toggleSort("jenis_tanah")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 Jenis Tanah ↕
               </th>
               <th
                 onClick={() => toggleSort("nama")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 Pemohon ↕
               </th>
               <th
                 onClick={() => toggleSort("pihak")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 Pihak Pertama ↕
               </th>
               <th
                 onClick={() => toggleSort("nomor")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 No. Surat ↕
               </th>
               <th
                 onClick={() => toggleSort("alamat")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800"
+                className="p-2.5 cursor-pointer hover:bg-slate-800"
               >
                 Alamat / Dusun ↕
               </th>
-              <th className="p-3.5">Catatan</th>
+              <th className="p-2.5">Catatan</th>
               <th
                 onClick={() => toggleSort("status")}
-                className="p-3.5 cursor-pointer hover:bg-slate-800 text-center"
+                className="p-2.5 cursor-pointer hover:bg-slate-800 text-center"
               >
                 Status ↕
               </th>
-              <th className="p-3.5 text-center">Aksi</th>
+              <th className="p-2.5 text-center">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">

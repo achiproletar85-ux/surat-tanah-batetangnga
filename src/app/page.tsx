@@ -11,10 +11,12 @@ import {
   X,
   Database,
   Landmark,
+  LogOut,
 } from "lucide-react";
 import { DashboardStats, PendaftaranRow } from "@/types/pendaftaran";
 import { deleteData, fetchAdminData, getStatistics } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import LoginScreen from "@/components/LoginScreen";
 import DashboardTab from "@/components/DashboardTab";
 import DataTableTab from "@/components/DataTableTab";
 import TambahDataTab from "@/components/TambahDataTab";
@@ -55,6 +57,8 @@ const EMPTY_STATS: DashboardStats = {
 };
 
 export default function AdminPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
@@ -83,7 +87,7 @@ export default function AdminPage() {
   );
 
   const loadAll = useCallback(async () => {
-    if (!configured) return;
+    if (!configured || !authenticated) return;
     setLoading(true);
     try {
       const [rows, st] = await Promise.all([
@@ -100,11 +104,43 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [configured, showToast]);
+  }, [authenticated, configured, showToast]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((d) => setAuthenticated(Boolean(d?.authenticated)))
+      .catch(() => setAuthenticated(false))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  useEffect(() => {
+    if (authenticated) {
+      loadAll();
+    }
+  }, [authenticated, loadAll]);
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setAuthenticated(false);
+    setData([]);
+    setStats(EMPTY_STATS);
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white gap-3">
+        <div className="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-400 rounded-full animate-spin" />
+        <p className="text-xs font-semibold text-slate-300">
+          Memeriksa sesi login...
+        </p>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return <LoginScreen onSuccess={() => setAuthenticated(true)} />;
+  }
 
   async function handleDelete(id: string) {
     if (!confirm(`Yakin ingin menghapus data ${id}?`)) return;
@@ -280,6 +316,13 @@ export default function AdminPage() {
               </div>
             </div>
           </div>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-300 hover:text-red-200 text-xs font-bold transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Keluar (Logout)</span>
+          </button>
         </div>
       </aside>
 
