@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-});
 
 export const metadata: Metadata = {
   title: "Admin - Layanan Pendaftaran Sertifikat Desa Batetangnga",
   description:
-    "Sistem Administrasi Pendaftaran Sertifikat Tanah Desa Batetangnga (Supabase + Vercel)",
+    "Sistem Administrasi Pendaftaran Sertifikat Tanah Desa Batetangnga (Supabase + Next.js)",
 };
 
 export default function RootLayout({
@@ -20,7 +14,19 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className={jakarta.className}>{children}</body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }
