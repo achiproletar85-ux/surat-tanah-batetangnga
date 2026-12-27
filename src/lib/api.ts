@@ -292,6 +292,35 @@ export async function uploadMultipleFiles(
   const uploaded: UploadRow[] = [];
 
   for (const item of files) {
+    // 1. Coba upload ke Google Drive terlebih dahulu (jika kredensial Drive sudah dikonfigurasi)
+    try {
+      const fd = new FormData();
+      fd.append("file", item.file);
+      fd.append("regId", regId);
+      fd.append("jenisUpload", item.jenisUpload);
+
+      const res = await fetch("/api/upload-drive", {
+        method: "POST",
+        body: fd,
+      });
+      const json = await res.json();
+      if (json?.success && json?.row) {
+        uploaded.push(json.row as UploadRow);
+        continue;
+      }
+      if (res.ok && !json?.needsConfig && json?.message) {
+        throw new Error(json.message);
+      }
+    } catch (driveErr) {
+      if (
+        driveErr instanceof Error &&
+        !driveErr.message.includes("needsConfig")
+      ) {
+        console.warn("Fallback ke Supabase Storage:", driveErr.message);
+      }
+    }
+
+    // 2. Fallback otomatis ke Supabase Storage jika Google Drive belum diset
     const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const storagePath = `${regId}/${Date.now()}_${safeName}`;
 
@@ -325,7 +354,7 @@ export async function uploadMultipleFiles(
   }
 
   if (uploaded.length > 0) {
-    await logAktivitas("UPLOAD FILE", regId, `${uploaded.length} file diupload ke Supabase`);
+    await logAktivitas("UPLOAD FILE", regId, `${uploaded.length} file diupload`);
   }
 
   return uploaded;

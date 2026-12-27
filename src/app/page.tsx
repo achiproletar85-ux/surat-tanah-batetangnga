@@ -468,6 +468,7 @@ export default function AdminPage() {
 
           {activeTab === "files" && (
             <FilesTab
+              pendaftaranList={data}
               onSuccess={(m) => showToast(m, "success")}
               onError={(m) => showToast(m, "error")}
             />
