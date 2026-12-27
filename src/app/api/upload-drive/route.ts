@@ -80,8 +80,10 @@ async function getGoogleAccessToken(
 
 export async function POST(req: Request) {
   try {
+    const gasUrl = (process.env.GOOGLE_APPS_SCRIPT_UPLOAD_URL || "").trim();
     const creds = getServiceAccountCreds();
-    if (!creds) {
+
+    if (!gasUrl && !creds) {
       return NextResponse.json(
         {
           success: false,
@@ -104,63 +106,91 @@ export async function POST(req: Request) {
       );
     }
 
-    const accessToken = await getGoogleAccessToken(
-      creds.client_email,
-      creds.private_key
-    );
-
     const fileName = `${regId}_${jenisUpload.replace(/\s+/g, "_")}_${file.name}`;
-    const metadata = {
-      name: fileName,
-      parents: [creds.folder_id],
-    };
-
-    const boundary = "-------314159265358979323846";
     const fileBuffer = Buffer.from(await file.arrayBuffer());
 
-    const part1 = Buffer.from(
-      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(
-        metadata
-      )}\r\n--${boundary}\r\nContent-Type: ${
-        file.type || "application/pdf"
-      }\r\n\r\n`
-    );
-    const part2 = Buffer.from(`\r\n--${boundary}--`);
-    const bodyBuffer = Buffer.concat([part1, fileBuffer, part2]);
+    let driveFileId = "";
+    let fileUrl = "";
 
-    const uploadRes = await fetch(
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
-      {
+    if (gasUrl) {
+      // Jalur 1: Google Apps Script Mini (memakai kuota Google Drive akun pribadi Anda)
+      const gasRes = await fetch(gasUrl, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": `multipart/related; boundary=${boundary}`,
-        },
-        body: bodyBuffer,
+        headers: { "Content-Type": "application/json" },
+        redirect: "follow",
+        body: JSON.stringify({
+          fileName,
+          mimeType: file.type || "application/pdf",
+          base64: fileBuffer.toString("base64"),
+          folderId: process.env.GOOGLE_DRIVE_FOLDER_ID || "",
+        }),
+      });
+      const gasJson = await gasRes.json();
+      if (!gasRes.ok || !gasJson?.success || !gasJson?.id) {
+        throw new Error(gasJson?.message || "Gagal upload lewat Apps Script");
       }
-    );
+      driveFileId = gasJson.id;
+      fileUrl =
+        gasJson.url || `https://drive.google.com/file/d/${driveFileId}/view`;
+    } else if (creds) {
+      // Jalur 2: Google Service Account
+      const accessToken = await getGoogleAccessToken(
+        creds.client_email,
+        creds.private_key
+      );
 
-    const uploaded = await uploadRes.json();
-    if (!uploadRes.ok || !uploaded.id) {
-      throw new Error(uploaded?.error?.message || "Gagal upload ke Google Drive");
+      const metadata = {
+        name: fileName,
+        parents: [creds.folder_id],
+      };
+
+      const boundary = "-------314159265358979323846";
+      const part1 = Buffer.from(
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(
+          metadata
+        )}\r\n--${boundary}\r\nContent-Type: ${
+          file.type || "application/pdf"
+        }\r\n\r\n`
+      );
+      const part2 = Buffer.from(`\r\n--${boundary}--`);
+      const bodyBuffer = Buffer.concat([part1, fileBuffer, part2]);
+
+      const uploadRes = await fetch(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": `multipart/related; boundary=${boundary}`,
+          },
+          body: bodyBuffer,
+        }
+      );
+
+      const uploaded = await uploadRes.json();
+      if (!uploadRes.ok || !uploaded.id) {
+        throw new Error(
+          uploaded?.error?.message || "Gagal upload ke Google Drive"
+        );
+      }
+
+      await fetch(
+        `https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ role: "reader", type: "anyone" }),
+        }
+      );
+
+      driveFileId = uploaded.id;
+      fileUrl =
+        uploaded.webViewLink ||
+        `https://drive.google.com/file/d/${uploaded.id}/view`;
     }
-
-    // Set agar file bisa dilihat lewat link
-    await fetch(
-      `https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ role: "reader", type: "anyone" }),
-      }
-    );
-
-    const fileUrl =
-      uploaded.webViewLink ||
-      `https://drive.google.com/file/d/${uploaded.id}/view`;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
     const supabaseKey =
@@ -176,7 +206,7 @@ export async function POST(req: Request) {
         jenis_upload: jenisUpload,
         file_name: fileName,
         file_url: fileUrl,
-        file_id: uploaded.id,
+        file_id: driveFileId,
         storage_path: "",
       })
       .select()
@@ -193,7 +223,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      target: "google_drive",
+      target: gasUrl ? "google_drive_gas" : "google_drive",
       row,
     });
   } catch (err) {
