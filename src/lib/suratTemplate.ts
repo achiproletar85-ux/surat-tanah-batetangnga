@@ -299,8 +299,8 @@ export function generateSuratHtml(
         </tr>
       </table>
 
-      <p align="center" style="margin:0 0 5px 0;">Saksi-Saksi :</p>
-      <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:12px;">
+      <p align="center" style="margin:4px 0 38px 0;">Saksi-Saksi :</p>
+      <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:18px;">
         <tr>
           <td width="50%" align="center" style="font-weight:bold; text-transform:uppercase;">1. ${esc(raw.saksi1_nama || "........................")}</td>
           <td width="50%" align="center" style="font-weight:bold; text-transform:uppercase;">2. ${esc(raw.saksi2_nama || "........................")}</td>

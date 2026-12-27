@@ -2336,7 +2336,7 @@ export function CetakSuratModal({
           </table>
 
           {/* SAKSI-SAKSI */}
-          <div className="text-center mb-4">Saksi-Saksi :</div>
+          <div className="text-center mb-10">Saksi-Saksi :</div>
           <table className="w-full text-center mb-6 text-[13px]">
             <tbody>
               <tr>
