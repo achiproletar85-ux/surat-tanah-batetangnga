@@ -9,6 +9,7 @@ import {
   Search,
   CheckCircle2,
   Printer,
+  Pencil,
   Trash2,
   PlusCircle,
   ExternalLink,
@@ -27,6 +28,7 @@ import {
   deleteTransaksiKeuangan,
   fetchKeuanganPtsl,
   saveTransaksiKeuangan,
+  updateTransaksiKeuangan,
 } from "@/lib/api";
 import { formatRupiahInput, formatTanggalIndo, terbilang } from "@/lib/utils";
 import { escapeHtml, printHtmlDocument } from "@/lib/printHelper";
@@ -60,6 +62,15 @@ export default function KeuanganPtslTab({
   const [bendaharaPass, setBendaharaPass] = useState("");
   const [bendaharaLoading, setBendaharaLoading] = useState(false);
   const [bendaharaErr, setBendaharaErr] = useState("");
+
+  // Modal Edit Transaksi (Khusus Bendahara)
+  const [editTrx, setEditTrx] = useState<KeuanganPtslRow | null>(null);
+  const [editJenis, setEditJenis] = useState("Pemasukan Cicilan");
+  const [editIdPemohon, setEditIdPemohon] = useState("");
+  const [editNominalStr, setEditNominalStr] = useState("");
+  const [editKeterangan, setEditKeterangan] = useState("");
+  const [editBuktiFile, setEditBuktiFile] = useState<File | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
 
   // Form Input Pembayaran (khusus Bendahara)
   const [jenis, setJenis] = useState<
@@ -330,11 +341,58 @@ export default function KeuanganPtslTab({
       setNominalStr("");
       setKeterangan("");
       setBuktiFile(null);
-      loadData();
+      setRows((prev) => [saved, ...prev]);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Gagal menyimpan transaksi");
     } finally {
       setSaving(false);
+    }
+  }
+
+  function openEditTrx(r: KeuanganPtslRow) {
+    setEditTrx(r);
+    setEditJenis(r.jenis || "Pemasukan Cicilan");
+    setEditIdPemohon(r.id_pemohon || "");
+    setEditNominalStr(Number(r.nominal || 0).toLocaleString("id-ID"));
+    setEditKeterangan(r.keterangan || "");
+    setEditBuktiFile(null);
+  }
+
+  async function handleSaveEditTrx(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editTrx || !isBendahara) return;
+    const nominal = parseInt(editNominalStr.replace(/\D/g, ""), 10) || 0;
+    if (nominal <= 0) {
+      onError("Nominal transaksi harus lebih dari 0!");
+      return;
+    }
+    const finalIdPemohon =
+      editJenis === "Pengeluaran"
+        ? "Pengeluaran"
+        : editIdPemohon.trim().toUpperCase() || "-";
+
+    setEditSaving(true);
+    try {
+      const updated = await updateTransaksiKeuangan(editTrx.id_transaksi, {
+        jenis: editJenis,
+        id_pemohon: finalIdPemohon,
+        nominal,
+        keterangan: editKeterangan.trim() || "-",
+        buktiFile: editBuktiFile,
+      });
+      setRows((prev) =>
+        prev.map((x) =>
+          x.id_transaksi === updated.id_transaksi ? updated : x
+        )
+      );
+      onSuccess(`Transaksi ${updated.id_transaksi} berhasil diperbarui!`);
+      setEditTrx(null);
+    } catch (err) {
+      onError(
+        err instanceof Error ? err.message : "Gagal memperbarui transaksi"
+      );
+    } finally {
+      setEditSaving(false);
     }
   }
 
@@ -958,17 +1016,37 @@ export default function KeuanganPtslTab({
                           </td>
                           {isBendahara && (
                             <td className="py-2.5 px-3.5 text-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setJenis("Pemasukan Cicilan");
-                                  setIdInput(p.id);
-                                  window.scrollTo({ top: 0, behavior: "smooth" });
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold"
-                              >
-                                + Input Bayar
-                              </button>
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setJenis("Pemasukan Cicilan");
+                                    setIdInput(p.id);
+                                    window.scrollTo({
+                                      top: 0,
+                                      behavior: "smooth",
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold"
+                                >
+                                  + Input Bayar
+                                </button>
+                                {p.sudahBayar && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSubTab("transaksi");
+                                      setSearch(p.id);
+                                      setFilterJenis("all");
+                                      setPage(1);
+                                    }}
+                                    title="Lihat, Edit, atau Hapus Transaksi"
+                                    className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-bold"
+                                  >
+                                    ✏️ Kelola
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           )}
                         </tr>
@@ -1150,33 +1228,47 @@ export default function KeuanganPtslTab({
                               <Printer className="w-3.5 h-3.5" />
                             </button>
                             {isBendahara && (
-                              <button
-                                onClick={async () => {
-                                  if (
-                                    !confirm(
-                                      `Hapus transaksi ${r.id_transaksi}?`
+                              <>
+                                <button
+                                  onClick={() => openEditTrx(r)}
+                                  title="Edit Transaksi"
+                                  className="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (
+                                      !confirm(
+                                        `Hapus transaksi ${r.id_transaksi}?`
+                                      )
                                     )
-                                  )
-                                    return;
-                                  try {
-                                    await deleteTransaksiKeuangan(
-                                      r.id_transaksi
-                                    );
-                                    onSuccess("Transaksi dihapus");
-                                    loadData();
-                                  } catch (e) {
-                                    onError(
-                                      e instanceof Error
-                                        ? e.message
-                                        : "Gagal hapus"
-                                    );
-                                  }
-                                }}
-                                title="Hapus"
-                                className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                                      return;
+                                    try {
+                                      await deleteTransaksiKeuangan(
+                                        r.id_transaksi
+                                      );
+                                      setRows((prev) =>
+                                        prev.filter(
+                                          (x) =>
+                                            x.id_transaksi !== r.id_transaksi
+                                        )
+                                      );
+                                      onSuccess("Transaksi dihapus");
+                                    } catch (e) {
+                                      onError(
+                                        e instanceof Error
+                                          ? e.message
+                                          : "Gagal hapus"
+                                      );
+                                    }
+                                  }}
+                                  title="Hapus"
+                                  className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -1279,6 +1371,125 @@ export default function KeuanganPtslTab({
                 className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold"
               >
                 {bendaharaLoading ? "Memverifikasi..." : "Masuk Bendahara"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Edit Transaksi Keuangan (Khusus Bendahara) */}
+      {editTrx && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEditTrx}
+            className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 relative"
+          >
+            <button
+              type="button"
+              onClick={() => setEditTrx(null)}
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-red-100 text-slate-600 text-sm"
+            >
+              ✕
+            </button>
+            <div>
+              <h4 className="text-sm font-extrabold text-slate-900">
+                ✏️ Edit Transaksi Keuangan
+              </h4>
+              <p className="text-[11px] font-mono font-bold text-indigo-600 mt-0.5">
+                {editTrx.id_transaksi}
+              </p>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Jenis Transaksi
+                </label>
+                <select
+                  value={editJenis}
+                  onChange={(e) => setEditJenis(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                >
+                  <option value="Pemasukan Cicilan">Pemasukan Cicilan</option>
+                  <option value="Pemasukan Lainnya">Pemasukan Lainnya</option>
+                  <option value="Pengeluaran">Pengeluaran</option>
+                </select>
+              </div>
+
+              {editJenis !== "Pengeluaran" && (
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                    ID Pemohon
+                  </label>
+                  <input
+                    value={editIdPemohon}
+                    onChange={(e) => setEditIdPemohon(e.target.value)}
+                    placeholder="Contoh: REG-996637"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Nominal (Rp)
+                </label>
+                <input
+                  value={editNominalStr}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "");
+                    setEditNominalStr(
+                      digits ? parseInt(digits, 10).toLocaleString("id-ID") : ""
+                    );
+                  }}
+                  placeholder="0"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono font-bold bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Keterangan
+                </label>
+                <input
+                  value={editKeterangan}
+                  onChange={(e) => setEditKeterangan(e.target.value)}
+                  placeholder="Keterangan transaksi..."
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Ganti Bukti Transaksi (Opsional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={(e) =>
+                    setEditBuktiFile(
+                      e.target.files ? e.target.files[0] : null
+                    )
+                  }
+                  className="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditTrx(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={editSaving}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold"
+              >
+                {editSaving ? "Menyimpan..." : "Simpan Perubahan"}
               </button>
             </div>
           </form>

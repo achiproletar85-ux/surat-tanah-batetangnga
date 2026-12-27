@@ -538,6 +538,43 @@ export async function saveTransaksiKeuangan(payload: {
   return data as KeuanganPtslRow;
 }
 
+export async function updateTransaksiKeuangan(
+  idTrx: string,
+  payload: {
+    jenis: string;
+    id_pemohon: string;
+    nominal: number;
+    keterangan: string;
+    buktiFile?: File | null;
+  }
+): Promise<KeuanganPtslRow> {
+  const sb = getSupabaseClient();
+  const updateBody: Record<string, unknown> = {
+    jenis: payload.jenis,
+    id_pemohon: payload.id_pemohon || "-",
+    nominal: payload.nominal,
+    keterangan: payload.keterangan || "-",
+  };
+  if (payload.buktiFile) {
+    updateBody.url_bukti = await uploadBuktiKeuangan(payload.buktiFile, idTrx);
+  }
+
+  const { data, error } = await sb
+    .from("keuangan_ptsl")
+    .update(updateBody)
+    .eq("id_transaksi", idTrx)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  await logAktivitas(
+    "EDIT TRANSAKSI KEUANGAN",
+    payload.id_pemohon || idTrx,
+    `${idTrx} | ${payload.jenis} | Rp ${payload.nominal.toLocaleString("id-ID")}`
+  );
+  return data as KeuanganPtslRow;
+}
+
 export async function deleteTransaksiKeuangan(idTrx: string): Promise<void> {
   const sb = getSupabaseClient();
   const { error } = await sb
