@@ -112,6 +112,7 @@ export async function getStatistics(
       DITOLAK: 0,
       TMS: 0,
       SUDAH_DIUKUR: 0,
+      DIKIRIM_KE_PERTANAHAN: 0,
     },
     byType: { HIBAH: 0, JUALBELI: 0, AHLIWARIS: 0 },
     byDusun: [],

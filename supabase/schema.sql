@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS public.pendaftaran (
     pembayaran TEXT DEFAULT 'LUNAS',
     data_raw JSONB NOT NULL DEFAULT '{}'::jsonb,
     status_berkas TEXT NOT NULL DEFAULT 'PENDING'
-        CHECK (status_berkas IN ('PENDING', 'DIPROSES', 'SELESAI', 'DITOLAK', 'TMS', 'SUDAH_DIUKUR')),
+        CHECK (status_berkas IN ('PENDING', 'DIPROSES', 'SELESAI', 'DITOLAK', 'TMS', 'SUDAH_DIUKUR', 'DIKIRIM_KE_PERTANAHAN')),
     catatan_admin TEXT DEFAULT '',
     last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

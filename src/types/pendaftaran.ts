@@ -6,7 +6,8 @@ export type StatusBerkas =
   | "SELESAI"
   | "DITOLAK"
   | "TMS"
-  | "SUDAH_DIUKUR";
+  | "SUDAH_DIUKUR"
+  | "DIKIRIM_KE_PERTANAHAN";
 
 export interface DataRaw {
   nama_lengkap?: string;
@@ -178,6 +179,12 @@ export const STATUS_CONFIG: Record<
     emoji: "📏",
     badgeClass: "bg-violet-100 text-violet-800 border-violet-200",
     color: "#8b5cf6",
+  },
+  DIKIRIM_KE_PERTANAHAN: {
+    label: "Berkas dikirim ke Pertanahan",
+    emoji: "📤",
+    badgeClass: "bg-cyan-100 text-cyan-800 border-cyan-200",
+    color: "#06b6d4",
   },
 };
 

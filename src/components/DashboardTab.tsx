@@ -45,6 +45,7 @@ export default function DashboardTab({
     "SELESAI",
     "DITOLAK",
     "SUDAH_DIUKUR",
+    "DIKIRIM_KE_PERTANAHAN",
     "TMS",
   ];
 
