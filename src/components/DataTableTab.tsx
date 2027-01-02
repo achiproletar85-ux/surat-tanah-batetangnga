@@ -22,6 +22,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  MessageCircle,
 } from "lucide-react";
 import {
   DUSUN_LIST,
@@ -44,6 +45,8 @@ interface DataTableTabProps {
   onOpenEdit: (id: string) => void;
   onOpenFiles: (id: string) => void;
   onOpenCetak: (row: PendaftaranRow) => void;
+  onOpenPesan: (row: PendaftaranRow) => void;
+  onOpenBulkPesan: () => void;
   onDelete: (id: string) => void;
   onOpenRekap: () => void;
   onOpenTabelKosong: () => void;
@@ -65,6 +68,8 @@ export default function DataTableTab({
   onOpenEdit,
   onOpenFiles,
   onOpenCetak,
+  onOpenPesan,
+  onOpenBulkPesan,
   onDelete,
   onOpenRekap,
   onOpenTabelKosong,
@@ -384,6 +389,12 @@ export default function DataTableTab({
           >
             <Users className="w-3.5 h-3.5" /> Group by NIK / Nama
           </button>
+          <button
+            onClick={onOpenBulkPesan}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+          >
+            <MessageCircle className="w-3.5 h-3.5" /> Kirim Pesan Pengingat
+          </button>
 
           <span className="ml-auto text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
             {filtered.length} berkas ditemukan
@@ -575,6 +586,13 @@ export default function DataTableTab({
                             <Paperclip className="w-3.5 h-3.5" />
                           </button>
                           <button
+                            onClick={() => onOpenPesan(item)}
+                            title="Kirim Pesan Pengingat (WA)"
+                            className="p-1.5 rounded-lg hover:bg-emerald-100 text-emerald-600 transition"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          </button>
+                          <button
                             onClick={() => onOpenCetak(item)}
                             title="Cetak Surat"
                             className="p-1.5 rounded-lg hover:bg-emerald-100 text-emerald-700 transition"
@@ -700,6 +718,13 @@ export default function DataTableTab({
                       className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700"
                     >
                       <Paperclip className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => onOpenPesan(item)}
+                      title="Kirim Pesan Pengingat (WA)"
+                      className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => onOpenCetak(item)}

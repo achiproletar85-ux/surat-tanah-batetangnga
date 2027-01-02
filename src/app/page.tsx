@@ -32,6 +32,7 @@ import {
   StatusModal,
   TabelKosongModal,
 } from "@/components/Modals";
+import { BulkPesanModal, SinglePesanModal } from "@/components/KirimPesanModal";
 
 type TabType = "dashboard" | "data" | "tambah" | "keuangan" | "files";
 
@@ -81,6 +82,8 @@ export default function AdminPage() {
   const [rekapOpen, setRekapOpen] = useState(false);
   const [tabelKosongOpen, setTabelKosongOpen] = useState(false);
   const [groupNikOpen, setGroupNikOpen] = useState(false);
+  const [pesanRow, setPesanRow] = useState<PendaftaranRow | null>(null);
+  const [bulkPesanOpen, setBulkPesanOpen] = useState(false);
 
   const showToast = useCallback(
     (msg: string, type: "success" | "error" | "warning" = "success") => {
@@ -461,6 +464,8 @@ export default function AdminPage() {
               onOpenEdit={(id) => setEditId(id)}
               onOpenFiles={(id) => setFilesRegId(id)}
               onOpenCetak={(r) => setCetakRow(r)}
+              onOpenPesan={(r) => setPesanRow(r)}
+              onOpenBulkPesan={() => setBulkPesanOpen(true)}
               onDelete={handleDelete}
               onOpenRekap={() => setRekapOpen(true)}
               onOpenTabelKosong={() => setTabelKosongOpen(true)}
@@ -549,6 +554,19 @@ export default function AdminPage() {
       />
 
       <CetakSuratModal row={cetakRow} onClose={() => setCetakRow(null)} />
+
+      <SinglePesanModal
+        row={pesanRow}
+        onClose={() => setPesanRow(null)}
+        onToast={(m, t) => showToast(m, t)}
+      />
+
+      <BulkPesanModal
+        open={bulkPesanOpen}
+        data={data}
+        onClose={() => setBulkPesanOpen(false)}
+        onToast={(m, t) => showToast(m, t)}
+      />
     </div>
   );
 }
