@@ -266,16 +266,21 @@ export async function updateStatus(
   catatan: string
 ): Promise<void> {
   const sb = getSupabaseClient();
-  const { error } = await sb
+  const cleanId = id.trim();
+  const { data, error } = await sb
     .from("pendaftaran")
     .update({
       status_berkas: status,
       catatan_admin: catatan,
     })
-    .eq("id", id);
+    .eq("id", cleanId)
+    .select("id");
 
   if (error) throw new Error(error.message);
-  await logAktivitas("UPDATE STATUS", id, `Status diubah ke ${status}`);
+  if (!data || data.length === 0) {
+    throw new Error(`Data pendaftaran dengan ID "${cleanId}" tidak ditemukan`);
+  }
+  await logAktivitas("UPDATE STATUS", cleanId, `Status diubah ke ${status}`);
 }
 
 export async function deleteData(id: string): Promise<void> {
@@ -391,18 +396,31 @@ export async function getFilesByRegId(regId: string): Promise<UploadRow[]> {
 export async function getAllUploadedFiles(regIdFilter = ""): Promise<UploadRow[]> {
   if (!isSupabaseConfigured()) return [];
   const sb = getSupabaseClient();
-  let query = sb
-    .from("uploads")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const pageSize = 1000;
+  let from = 0;
+  let allRows: UploadRow[] = [];
 
-  if (regIdFilter.trim()) {
-    query = query.ilike("id_registrasi", `%${regIdFilter.trim()}%`);
+  while (true) {
+    let query = sb
+      .from("uploads")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (regIdFilter.trim()) {
+      query = query.ilike("id_registrasi", `%${regIdFilter.trim()}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    const batch = (data || []) as UploadRow[];
+    if (batch.length === 0) break;
+    allRows = allRows.concat(batch);
+    from += batch.length;
   }
 
-  const { data, error } = await query.limit(500);
-  if (error) return [];
-  return (data || []) as UploadRow[];
+  return allRows;
 }
 
 export async function deleteUploadedFile(

@@ -494,6 +494,7 @@ export default function AdminPage() {
                 pendaftaranList={data}
                 onSuccess={(m) => showToast(m, "success")}
                 onError={(m) => showToast(m, "error")}
+                onRefreshRow={(id) => refreshSingleRow(id)}
               />
             </div>
           )}
