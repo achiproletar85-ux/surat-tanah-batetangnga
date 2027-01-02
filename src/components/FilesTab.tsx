@@ -15,6 +15,7 @@ import {
   Send,
   Calendar,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import {
   LAYANAN_CONFIG,
@@ -93,7 +94,7 @@ export default function FilesTab({
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [viewMode, setViewMode] = useState<"grouped" | "flat">("grouped");
+  const [viewMode, setViewMode] = useState<"grouped" | "flat" | "empty_sent">("grouped");
   const [loading, setLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -106,7 +107,7 @@ export default function FilesTab({
   const pendaftaranMap = useMemo(() => {
     const m: Record<string, PendaftaranRow> = {};
     for (const p of pendaftaranList) {
-      m[p.id.toUpperCase()] = p;
+      m[p.id.trim().toUpperCase()] = p;
     }
     return m;
   }, [pendaftaranList]);
@@ -216,7 +217,7 @@ export default function FilesTab({
   const filteredFiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return files.filter((f) => {
-      const pemohon = pendaftaranMap[f.id_registrasi.toUpperCase()];
+      const pemohon = pendaftaranMap[f.id_registrasi.trim().toUpperCase()];
       if (q) {
         const hay = [
           f.id_registrasi,
@@ -243,15 +244,41 @@ export default function FilesTab({
     });
   }, [files, searchQuery, filterStatus, dateFrom, dateTo, pendaftaranMap]);
 
+  // Daftar pemohon berstatus DIKIRIM_KE_PERTANAHAN yang belum punya file upload sama sekali
+  const sentWithoutFilesAll = useMemo(() => {
+    const uploadedIds = new Set<string>();
+    for (const f of files) {
+      uploadedIds.add(f.id_registrasi.trim().toUpperCase());
+    }
+    return pendaftaranList.filter(
+      (p) =>
+        p.status_berkas === "DIKIRIM_KE_PERTANAHAN" &&
+        !uploadedIds.has(p.id.trim().toUpperCase())
+    );
+  }, [files, pendaftaranList]);
+
+  const filteredSentWithoutFiles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return sentWithoutFilesAll.filter((p) => {
+      if (q) {
+        const hay = [p.id, p.nama, p.data_raw?.dusun || "", p.hp || ""]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [sentWithoutFilesAll, searchQuery]);
+
   // Group per pemohon
   const groupedPemohon = useMemo<GroupedPemohonUpload[]>(() => {
     const map = new Map<string, GroupedPemohonUpload>();
     for (const f of filteredFiles) {
-      const key = f.id_registrasi.toUpperCase();
+      const key = f.id_registrasi.trim().toUpperCase();
       const existing = map.get(key);
       if (!existing) {
         map.set(key, {
-          regId: f.id_registrasi,
+          regId: f.id_registrasi.trim(),
           pemohon: pendaftaranMap[key] || null,
           files: [f],
           latestUploadAt: f.created_at,
@@ -267,17 +294,42 @@ export default function FilesTab({
         }
       }
     }
+
+    // Jika filter status sedang memilih DIKIRIM_KE_PERTANAHAN (tanpa filter tanggal upload),
+    // ikutkan juga yang dokumennya kosong agar tidak tersembunyi
+    if (filterStatus === "DIKIRIM_KE_PERTANAHAN" && !dateFrom && !dateTo) {
+      for (const p of filteredSentWithoutFiles) {
+        const key = p.id.trim().toUpperCase();
+        if (!map.has(key)) {
+          map.set(key, {
+            regId: p.id,
+            pemohon: p,
+            files: [],
+            latestUploadAt: p.last_updated || p.created_at || "",
+            earliestUploadAt: p.created_at || "",
+          });
+        }
+      }
+    }
+
     return Array.from(map.values()).sort((a, b) =>
       b.latestUploadAt.localeCompare(a.latestUploadAt)
     );
-  }, [filteredFiles, pendaftaranMap]);
+  }, [
+    filteredFiles,
+    pendaftaranMap,
+    filterStatus,
+    dateFrom,
+    dateTo,
+    filteredSentWithoutFiles,
+  ]);
 
   // Ringkasan global (dari seluruh file yang ada)
   const summary = useMemo(() => {
     const uniqueReg = new Set<string>();
     const sentReg = new Set<string>();
     for (const f of files) {
-      const key = f.id_registrasi.toUpperCase();
+      const key = f.id_registrasi.trim().toUpperCase();
       uniqueReg.add(key);
       const p = pendaftaranMap[key];
       if (p?.status_berkas === "DIKIRIM_KE_PERTANAHAN") {
@@ -287,9 +339,10 @@ export default function FilesTab({
     return {
       totalPemohon: uniqueReg.size,
       totalFiles: files.length,
-      totalDikirim: sentReg.size,
+      totalDikirimDenganFile: sentReg.size,
+      totalDikirimKosong: sentWithoutFilesAll.length,
     };
-  }, [files, pendaftaranMap]);
+  }, [files, pendaftaranMap, sentWithoutFilesAll]);
 
   const hasActiveFilter =
     searchQuery.trim() !== "" ||
@@ -322,7 +375,30 @@ export default function FilesTab({
       filterParts.length > 0 ? filterParts.join(" • ") : "Semua Data";
 
     const rowsHtml =
-      viewMode === "grouped"
+      viewMode === "empty_sent"
+        ? filteredSentWithoutFiles
+            .map((p, idx) => {
+              const lay = LAYANAN_CONFIG[p.layanan] || LAYANAN_CONFIG.HIBAH;
+              const st =
+                STATUS_CONFIG[p.status_berkas] || STATUS_CONFIG.PENDING;
+              return `<tr>
+                <td align="center">${idx + 1}</td>
+                <td>
+                  <b>${escapeHtml(p.nama)}</b><br/>
+                  <span style="font-family:monospace;font-size:8pt;color:#4338ca;">${escapeHtml(p.id)}</span>
+                  ${p.hp ? `<br/><span style="font-size:8pt;color:#475569;">HP: ${escapeHtml(p.hp)}</span>` : ""}
+                </td>
+                <td>
+                  ${escapeHtml(lay.label)}
+                  ${p.data_raw?.dusun ? `<br/><span style="font-size:8pt;color:#475569;">Dusun ${escapeHtml(p.data_raw.dusun)}</span>` : ""}
+                </td>
+                <td><span style="color:#b91c1c;font-weight:bold;">0 File (Dokumen Kosong)</span></td>
+                <td style="white-space:nowrap;">${escapeHtml(formatTanggalWaktu(p.last_updated || p.created_at))}</td>
+                <td align="center"><b>${escapeHtml(st.label)}</b></td>
+              </tr>`;
+            })
+            .join("")
+        : viewMode === "grouped"
         ? groupedPemohon
             .map((g, idx) => {
               const p = g.pemohon;
@@ -332,12 +408,15 @@ export default function FilesTab({
               const st = p
                 ? STATUS_CONFIG[p.status_berkas] || STATUS_CONFIG.PENDING
                 : null;
-              const docsList = g.files
-                .map(
-                  (f) =>
-                    `<div style="margin-bottom:2px;">• <b>[${escapeHtml(f.jenis_upload)}]</b> ${escapeHtml(f.file_name)} <span style="color:#64748b;">(${escapeHtml(formatTanggalWaktu(f.created_at))})</span></div>`
-                )
-                .join("");
+              const docsList =
+                g.files.length === 0
+                  ? `<span style="color:#b91c1c;font-weight:bold;">0 File (Dokumen Kosong)</span>`
+                  : g.files
+                      .map(
+                        (f) =>
+                          `<div style="margin-bottom:2px;">• <b>[${escapeHtml(f.jenis_upload)}]</b> ${escapeHtml(f.file_name)} <span style="color:#64748b;">(${escapeHtml(formatTanggalWaktu(f.created_at))})</span></div>`
+                      )
+                      .join("");
 
               return `<tr>
                 <td align="center">${idx + 1}</td>
@@ -358,7 +437,7 @@ export default function FilesTab({
             .join("")
         : filteredFiles
             .map((f, idx) => {
-              const p = pendaftaranMap[f.id_registrasi.toUpperCase()];
+              const p = pendaftaranMap[f.id_registrasi.trim().toUpperCase()];
               const st = p
                 ? STATUS_CONFIG[p.status_berkas] || STATUS_CONFIG.PENDING
                 : null;
@@ -377,7 +456,16 @@ export default function FilesTab({
             .join("");
 
     const theadHtml =
-      viewMode === "grouped"
+      viewMode === "empty_sent"
+        ? `<tr>
+            <th width="30" style="text-align:center;">No</th>
+            <th width="160">Nama & ID Pemohon</th>
+            <th width="105">Layanan & Dusun</th>
+            <th>Keterangan Dokumen</th>
+            <th width="120">Update Terakhir</th>
+            <th width="125" style="text-align:center;">Status Berkas</th>
+          </tr>`
+        : viewMode === "grouped"
         ? `<tr>
             <th width="30" style="text-align:center;">No</th>
             <th width="160">Nama & ID Pemohon</th>
@@ -395,6 +483,16 @@ export default function FilesTab({
             <th width="120" style="text-align:center;">Status Berkas</th>
           </tr>`;
 
+    const reportTitle =
+      viewMode === "empty_sent"
+        ? "DAFTAR BERKAS TERKIRIM KE PERTANAHAN YANG DOKUMENNYA KOSONG"
+        : "REKAP DOKUMEN BERKAS YANG BERHASIL TERUPLOAD";
+
+    const footerText =
+      viewMode === "empty_sent"
+        ? `Total: ${filteredSentWithoutFiles.length} berkas tanpa file dokumen`
+        : `Total: ${groupedPemohon.length} pemohon • ${filteredFiles.length} file terupload`;
+
     const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap Dokumen Terupload</title>
     <style>
       @page { size: A4 landscape; margin: 10mm; }
@@ -408,13 +506,13 @@ export default function FilesTab({
       tr { page-break-inside: avoid; }
       .footer { margin-top: 10px; font-size: 8.5pt; text-align: right; color: #475569; }
     </style></head><body>
-      <h2>REKAP DOKUMEN BERKAS YANG BERHASIL TERUPLOAD</h2>
+      <h2>${reportTitle}</h2>
       <p class="sub">Desa Batetangnga, Kec. Binuang, Kab. Polewali Mandar • Dicetak: ${escapeHtml(formatTanggalLengkap())} • Filter: ${escapeHtml(filterDesc)}</p>
       <table>
         <thead>${theadHtml}</thead>
         <tbody>${rowsHtml || `<tr><td colspan="6" align="center">Tidak ada data</td></tr>`}</tbody>
       </table>
-      <div class="footer">Total: ${groupedPemohon.length} pemohon • ${filteredFiles.length} file terupload</div>
+      <div class="footer">${footerText}</div>
     </body></html>`;
 
     printHtmlDocument(docHtml);
@@ -509,7 +607,7 @@ export default function FilesTab({
       </form>
 
       {/* 2. Ringkasan Pemohon & Dokumen Terupload */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
             <Users className="w-5 h-5" />
@@ -542,20 +640,76 @@ export default function FilesTab({
           </div>
           <div>
             <div className="text-[11px] font-bold text-slate-500 uppercase">
-              Dikirim ke Pertanahan
+              Terkirim (Ada Dokumen)
             </div>
             <div className="text-xl font-extrabold text-cyan-700">
-              {summary.totalDikirim} berkas
+              {summary.totalDikirimDenganFile} berkas
             </div>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setViewMode("empty_sent")}
+          className={`text-left rounded-2xl p-4 border shadow-xs flex items-center gap-3 transition ${
+            summary.totalDikirimKosong > 0
+              ? "bg-amber-50/80 border-amber-300 hover:bg-amber-100/70"
+              : "bg-white border-slate-200/80 hover:bg-slate-50"
+          }`}
+        >
+          <div
+            className={`p-2.5 rounded-xl ${
+              summary.totalDikirimKosong > 0
+                ? "bg-amber-200/70 text-amber-800"
+                : "bg-slate-100 text-slate-500"
+            }`}
+          >
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-bold text-slate-600 uppercase">
+              Terkirim (Dokumen Kosong)
+            </div>
+            <div
+              className={`text-xl font-extrabold ${
+                summary.totalDikirimKosong > 0
+                  ? "text-amber-800"
+                  : "text-slate-700"
+              }`}
+            >
+              {summary.totalDikirimKosong} berkas
+            </div>
+          </div>
+        </button>
       </div>
+
+      {summary.totalDikirimKosong > 0 && viewMode !== "empty_sent" && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-900">
+              <div className="font-extrabold">
+                Ditemukan {summary.totalDikirimKosong} berkas berstatus &ldquo;Berkas dikirim ke Pertanahan&rdquo; tetapi belum memiliki file dokumen terupload!
+              </div>
+              <div className="text-[11px] text-amber-800 mt-0.5">
+                Periksa daftar tersebut untuk mengupload dokumennya atau mengubah statusnya kembali agar tidak terjadi kesalahan.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setViewMode("empty_sent")}
+            className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition shrink-0"
+          >
+            Tampilkan Data Kosong ({summary.totalDikirimKosong})
+          </button>
+        </div>
+      )}
 
       {/* 3. Filter, Pencarian, Mode Tampilan & Cetak */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex bg-slate-100 p-1 rounded-xl">
+            <div className="inline-flex flex-wrap bg-slate-100 p-1 rounded-xl gap-1">
               <button
                 type="button"
                 onClick={() => setViewMode("grouped")}
@@ -578,13 +732,33 @@ export default function FilesTab({
               >
                 Detail Per File ({filteredFiles.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("empty_sent")}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === "empty_sent"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : summary.totalDikirimKosong > 0
+                    ? "text-amber-800 bg-amber-100/80 hover:bg-amber-200/70"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Terkirim tapi Dokumen Kosong ({filteredSentWithoutFiles.length})
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handlePrintReport}
-                disabled={filteredFiles.length === 0}
+                disabled={
+                  viewMode === "empty_sent"
+                    ? filteredSentWithoutFiles.length === 0
+                    : viewMode === "grouped"
+                    ? groupedPemohon.length === 0
+                    : filteredFiles.length === 0
+                }
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -740,57 +914,76 @@ export default function FilesTab({
                           )}
                         </td>
                         <td className="py-3 px-3.5 min-w-[290px]">
-                          <div className="space-y-1.5">
-                            {g.files.map((f) => {
-                              const isDrive = (f.file_url || "").includes(
-                                "drive.google.com"
-                              );
-                              return (
-                                <div
-                                  key={f.id}
-                                  className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1.5"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold shrink-0">
-                                        {f.jenis_upload}
-                                      </span>
-                                      <span className="font-semibold text-slate-800 truncate max-w-[180px]">
-                                        {f.file_name}
-                                      </span>
+                          {g.files.length === 0 ? (
+                            <div className="flex items-center justify-between gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                              <span className="text-[11px] font-bold text-red-700 inline-flex items-center gap-1.5">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                0 File (Dokumen Kosong)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUploadRegId(g.regId);
+                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shrink-0"
+                              >
+                                Upload Dokumen
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {g.files.map((f) => {
+                                const isDrive = (f.file_url || "").includes(
+                                  "drive.google.com"
+                                );
+                                return (
+                                  <div
+                                    key={f.id}
+                                    className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1.5"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold shrink-0">
+                                          {f.jenis_upload}
+                                        </span>
+                                        <span className="font-semibold text-slate-800 truncate max-w-[180px]">
+                                          {f.file_name}
+                                        </span>
+                                      </div>
+                                      <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-2">
+                                        <span>
+                                          🕒 {formatTanggalWaktu(f.created_at)}
+                                        </span>
+                                        <span>
+                                          • {isDrive ? "Google Drive" : "Supabase"}
+                                        </span>
+                                      </div>
                                     </div>
-                                    <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-2">
-                                      <span>
-                                        🕒 {formatTanggalWaktu(f.created_at)}
-                                      </span>
-                                      <span>
-                                        • {isDrive ? "Google Drive" : "Supabase"}
-                                      </span>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <a
+                                        href={f.file_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        title="Lihat file"
+                                        className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700"
+                                      >
+                                        <ExternalLink className="w-3.5 h-3.5" />
+                                      </a>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDelete(f)}
+                                        title="Hapus file"
+                                        className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
                                     </div>
                                   </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <a
-                                      href={f.file_url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      title="Lihat file"
-                                      className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700"
-                                    >
-                                      <ExternalLink className="w-3.5 h-3.5" />
-                                    </a>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDelete(f)}
-                                      title="Hapus file"
-                                      className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="font-bold text-slate-800">
@@ -851,6 +1044,122 @@ export default function FilesTab({
                               )}
                             </div>
                           )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : viewMode === "empty_sent" ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-amber-900 text-amber-50 text-[10px] font-bold uppercase tracking-wider">
+                  <th className="py-3 px-3.5 w-10 text-center">No</th>
+                  <th className="py-3 px-3.5">Pemohon & ID</th>
+                  <th className="py-3 px-3.5">Status Dokumen</th>
+                  <th className="py-3 px-3.5">Update Terakhir</th>
+                  <th className="py-3 px-3.5">Ubah Status / Upload Dokumen</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="p-10 text-center text-slate-400">
+                      ⏳ Memuat data...
+                    </td>
+                  </tr>
+                ) : filteredSentWithoutFiles.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-10 text-center text-emerald-700 font-semibold">
+                      ✅ Tidak ada berkas &ldquo;Dikirim ke Pertanahan&rdquo; yang dokumennya kosong.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredSentWithoutFiles.map((p, idx) => {
+                    const lay = LAYANAN_CONFIG[p.layanan] || LAYANAN_CONFIG.HIBAH;
+                    const stCfg =
+                      STATUS_CONFIG[p.status_berkas] || STATUS_CONFIG.PENDING;
+                    const isUpdating =
+                      updatingId?.trim().toUpperCase() === p.id.trim().toUpperCase();
+                    return (
+                      <tr key={p.id} className="bg-amber-50/30 hover:bg-amber-50/70 align-top">
+                        <td className="py-3 px-3.5 text-center font-bold text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-3.5 min-w-[180px]">
+                          <div className="font-extrabold text-slate-900 text-xs">
+                            {p.nama}
+                          </div>
+                          <div className="font-mono font-bold text-[11px] text-indigo-600 mt-0.5">
+                            {p.id}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lay.badgeClass}`}
+                            >
+                              {lay.emoji} {lay.label}
+                            </span>
+                            {p.data_raw?.dusun && (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                📍 {p.data_raw.dusun}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-200 text-[11px] font-bold">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            0 File (Dokumen Kosong)
+                          </span>
+                        </td>
+                        <td className="py-3 px-3.5 whitespace-nowrap">
+                          <div className="font-bold text-slate-800">
+                            {formatTanggalIndo(p.last_updated || p.created_at)}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            {formatTanggalWaktu(p.last_updated || p.created_at)}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 min-w-[240px] space-y-2">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${stCfg.badgeClass}`}
+                          >
+                            {stCfg.emoji} {stCfg.label}
+                          </span>
+                          <select
+                            disabled={isUpdating}
+                            value={p.status_berkas}
+                            onChange={(e) =>
+                              handleQuickStatusChange(
+                                p.id,
+                                e.target.value as StatusBerkas
+                              )
+                            }
+                            className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-[11px] font-semibold bg-white focus:border-indigo-500 outline-none disabled:opacity-50"
+                          >
+                            {(Object.keys(STATUS_CONFIG) as StatusBerkas[]).map(
+                              (k) => (
+                                <option key={k} value={k}>
+                                  {STATUS_CONFIG[k].emoji}{" "}
+                                  {STATUS_CONFIG[k].label}
+                                </option>
+                              )
+                            )}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadRegId(p.id);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                            className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition"
+                          >
+                            <UploadCloud className="w-3.5 h-3.5" />
+                            Upload Dokumen Sekarang
+                          </button>
                         </td>
                       </tr>
                     );
