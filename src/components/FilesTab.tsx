@@ -95,7 +95,9 @@ export default function FilesTab({
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [viewMode, setViewMode] = useState<"grouped" | "flat" | "empty_sent">("grouped");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   // Form Upload Baru Berdasarkan ID Pemohon
@@ -130,11 +132,15 @@ export default function FilesTab({
 
   async function loadFiles() {
     setLoading(true);
+    setLoadError(null);
     try {
       const list = await getAllUploadedFiles("");
       setFiles(list);
+      setHasLoaded(true);
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Gagal memuat file");
+      const msg = err instanceof Error ? err.message : "Gagal memuat file";
+      setLoadError(msg);
+      onError(msg);
     } finally {
       setLoading(false);
     }
@@ -245,7 +251,9 @@ export default function FilesTab({
   }, [files, searchQuery, filterStatus, dateFrom, dateTo, pendaftaranMap]);
 
   // Daftar pemohon berstatus DIKIRIM_KE_PERTANAHAN yang belum punya file upload sama sekali
+  // Hanya dihitung setelah data upload berhasil dimuat penuh agar tidak terjadi false positive
   const sentWithoutFilesAll = useMemo(() => {
+    if (!hasLoaded || loadError) return [];
     const uploadedIds = new Set<string>();
     for (const f of files) {
       uploadedIds.add(f.id_registrasi.trim().toUpperCase());
@@ -255,7 +263,7 @@ export default function FilesTab({
         p.status_berkas === "DIKIRIM_KE_PERTANAHAN" &&
         !uploadedIds.has(p.id.trim().toUpperCase())
     );
-  }, [files, pendaftaranList]);
+  }, [files, pendaftaranList, hasLoaded, loadError]);
 
   const filteredSentWithoutFiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -266,9 +274,15 @@ export default function FilesTab({
           .toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (dateFrom || dateTo) {
+        const dKey = getLocalDateKey(p.last_updated || p.created_at);
+        if (!dKey) return false;
+        if (dateFrom && dKey < dateFrom) return false;
+        if (dateTo && dKey > dateTo) return false;
+      }
       return true;
     });
-  }, [sentWithoutFilesAll, searchQuery]);
+  }, [sentWithoutFilesAll, searchQuery, dateFrom, dateTo]);
 
   // Group per pemohon
   const groupedPemohon = useMemo<GroupedPemohonUpload[]>(() => {
@@ -359,7 +373,7 @@ export default function FilesTab({
 
   function handlePrintReport() {
     const filterParts: string[] = [];
-    if (filterStatus !== "all") {
+    if (viewMode !== "empty_sent" && filterStatus !== "all") {
       const cfg = STATUS_CONFIG[filterStatus as StatusBerkas];
       filterParts.push(`Status: ${cfg ? cfg.label : filterStatus}`);
     }
@@ -430,7 +444,11 @@ export default function FilesTab({
                   ${p?.data_raw?.dusun ? `<br/><span style="font-size:8pt;color:#475569;">Dusun ${escapeHtml(p.data_raw.dusun)}</span>` : ""}
                 </td>
                 <td>${docsList}</td>
-                <td style="white-space:nowrap;">${escapeHtml(formatTanggalWaktu(g.latestUploadAt))}</td>
+                <td style="white-space:nowrap;">${
+                  g.files.length === 0
+                    ? `<span style="color:#64748b;">Update: ${escapeHtml(formatTanggalWaktu(g.latestUploadAt))}</span>`
+                    : escapeHtml(formatTanggalWaktu(g.latestUploadAt))
+                }</td>
                 <td align="center"><b>${st ? escapeHtml(st.label) : "-"}</b></td>
               </tr>`;
             })
@@ -676,13 +694,40 @@ export default function FilesTab({
                   : "text-slate-700"
               }`}
             >
-              {summary.totalDikirimKosong} berkas
+              {!hasLoaded && loading
+                ? "..."
+                : loadError
+                ? "Error"
+                : `${summary.totalDikirimKosong} berkas`}
             </div>
           </div>
         </button>
       </div>
 
-      {summary.totalDikirimKosong > 0 && viewMode !== "empty_sent" && (
+      {loadError && (
+        <div className="bg-red-50 border border-red-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-red-900">
+              <div className="font-extrabold">
+                Gagal memuat daftar file dokumen terupload
+              </div>
+              <div className="text-[11px] text-red-700 mt-0.5">
+                {loadError}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadFiles()}
+            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-xs transition shrink-0"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {hasLoaded && !loadError && summary.totalDikirimKosong > 0 && viewMode !== "empty_sent" && (
         <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -697,7 +742,10 @@ export default function FilesTab({
           </div>
           <button
             type="button"
-            onClick={() => setViewMode("empty_sent")}
+            onClick={() => {
+              resetFilters();
+              setViewMode("empty_sent");
+            }}
             className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition shrink-0"
           >
             Tampilkan Data Kosong ({summary.totalDikirimKosong})
@@ -791,9 +839,15 @@ export default function FilesTab({
 
             <div className="md:col-span-3">
               <select
-                value={filterStatus}
+                disabled={viewMode === "empty_sent"}
+                value={viewMode === "empty_sent" ? "DIKIRIM_KE_PERTANAHAN" : filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500"
+                title={
+                  viewMode === "empty_sent"
+                    ? "Tab ini khusus menampilkan status Berkas dikirim ke Pertanahan"
+                    : "Filter berdasarkan status berkas"
+                }
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 disabled:opacity-60"
               >
                 <option value="all">Semua Status Berkas</option>
                 {(Object.keys(STATUS_CONFIG) as StatusBerkas[]).map((k) => (
@@ -986,15 +1040,31 @@ export default function FilesTab({
                           )}
                         </td>
                         <td className="py-3 px-3.5 whitespace-nowrap">
-                          <div className="font-bold text-slate-800">
-                            {formatTanggalIndo(g.latestUploadAt)}
-                          </div>
-                          <div className="text-[10px] text-slate-500">
-                            {formatTanggalWaktu(g.latestUploadAt)}
-                          </div>
-                          <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                            {g.files.length} file
-                          </div>
+                          {g.files.length === 0 ? (
+                            <>
+                              <div className="font-bold text-slate-600">
+                                Belum ada upload
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                Update: {formatTanggalWaktu(g.latestUploadAt)}
+                              </div>
+                              <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
+                                0 file
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="font-bold text-slate-800">
+                                {formatTanggalIndo(g.latestUploadAt)}
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                {formatTanggalWaktu(g.latestUploadAt)}
+                              </div>
+                              <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                                {g.files.length} file
+                              </div>
+                            </>
+                          )}
                         </td>
                         <td className="py-3 px-3.5 min-w-[220px] space-y-2">
                           <span
@@ -1197,13 +1267,15 @@ export default function FilesTab({
                 ) : (
                   filteredFiles.map((f) => {
                     const pemohon =
-                      pendaftaranMap[f.id_registrasi.toUpperCase()];
+                      pendaftaranMap[f.id_registrasi.trim().toUpperCase()];
                     const isDrive = (f.file_url || "").includes(
                       "drive.google.com"
                     );
                     const currentStatus: StatusBerkas =
                       pemohon?.status_berkas || "PENDING";
-                    const isUpdating = updatingId === f.id_registrasi;
+                    const isUpdating =
+                      updatingId?.trim().toUpperCase() ===
+                      f.id_registrasi.trim().toUpperCase();
 
                     return (
                       <tr key={f.id} className="hover:bg-slate-50">
